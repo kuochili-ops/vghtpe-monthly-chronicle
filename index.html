@@ -1,0 +1,3579 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>臺北榮民總醫院｜每月大事記編輯器</title>
+  <!-- Optional pdf.js UMD (works online; built-in pure-JS FlateDecode+ToUnicode PDF parser handles offline automatically) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" async></script>
+  <style>
+    :root {
+      --primary: #0f4c5c;
+      --primary-hover: #146378;
+      --primary-soft: #e6f2f5;
+      --accent: #b85d19;
+      --accent-soft: #fdf3ea;
+      --bg: #f3f5f7;
+      --surface: #ffffff;
+      --surface-alt: #f8fafb;
+      --border: #d9e1e6;
+      --border-strong: #bcc8d0;
+      --text: #1c2730;
+      --text-muted: #5a6a75;
+      --danger: #b91c1c;
+      --danger-soft: #fef2f2;
+      --success: #166534;
+      --success-soft: #ecfdf5;
+      --warn: #92400e;
+      --warn-soft: #fffbeb;
+      --radius: 10px;
+      --shadow-sm: 0 1px 3px rgba(15, 36, 50, 0.06);
+      --shadow-md: 0 6px 20px rgba(15, 36, 50, 0.08);
+      --ui-font: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", system-ui, -apple-system, sans-serif;
+      --doc-font: "DFKai-SB", "BiauKai", "標楷體", "Kaiti TC", serif;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: var(--ui-font);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    /* Layout */
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 18px;
+      background: var(--primary);
+      color: #fff;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
+      z-index: 20;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-badge {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.15);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: 1px;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+    .brand .subtitle {
+      font-size: 11.5px;
+      color: rgba(255, 255, 255, 0.78);
+    }
+
+    .period-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.12);
+      padding: 5px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+    .period-controls label {
+      font-size: 12.5px;
+      color: rgba(255, 255, 255, 0.9);
+      font-weight: 600;
+    }
+    .period-controls input,
+    .period-controls select {
+      background: #fff;
+      color: var(--text);
+      border: none;
+      border-radius: 5px;
+      padding: 4px 7px;
+      font-size: 13.5px;
+      font-weight: 700;
+      font-family: var(--ui-font);
+    }
+    .period-controls input[type="number"] {
+      width: 64px;
+      text-align: center;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: 7px;
+      border: 1px solid transparent;
+      font-family: var(--ui-font);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .btn-light {
+      background: rgba(255, 255, 255, 0.16);
+      color: #fff;
+      border-color: rgba(255, 255, 255, 0.28);
+    }
+    .btn-light:hover:not(:disabled) {
+      background: rgba(255, 255, 255, 0.26);
+    }
+    .btn-export {
+      background: #f59e0b;
+      color: #1c1917;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+    }
+    .btn-export:hover:not(:disabled) {
+      background: #fbbf24;
+    }
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
+    .btn-primary:hover:not(:disabled) {
+      background: var(--primary-hover);
+    }
+    .btn-outline {
+      background: var(--surface);
+      color: var(--text);
+      border-color: var(--border-strong);
+    }
+    .btn-outline:hover:not(:disabled) {
+      background: var(--surface-alt);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+    .btn-sm {
+      padding: 4px 8px;
+      font-size: 12px;
+      border-radius: 6px;
+    }
+    .btn-danger-ghost {
+      background: transparent;
+      color: var(--danger);
+      border-color: transparent;
+    }
+    .btn-danger-ghost:hover {
+      background: var(--danger-soft);
+    }
+
+    /* Main 3-pane Workspace */
+    .workspace {
+      display: grid;
+      grid-template-columns: 300px 1fr 420px;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .workspace.hide-preview {
+      grid-template-columns: 300px 1fr 0px;
+    }
+    @media (max-width: 1280px) {
+      .workspace { grid-template-columns: 270px 1fr 360px; }
+    }
+    @media (max-width: 1024px) {
+      .workspace { grid-template-columns: 260px 1fr; }
+      .preview-pane { display: none; }
+    }
+
+    /* Left Sidebar: Source Files */
+    .sidebar {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .pane-header {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--surface-alt);
+    }
+    .pane-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--primary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .drop-zone {
+      margin: 12px;
+      padding: 16px 12px;
+      border: 2px dashed var(--border-strong);
+      border-radius: var(--radius);
+      background: var(--surface-alt);
+      text-align: center;
+      transition: all 0.15s ease;
+      cursor: pointer;
+    }
+    .drop-zone.dragover {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+    }
+    .drop-zone-icon {
+      font-size: 24px;
+      margin-bottom: 4px;
+    }
+    .drop-zone-title {
+      font-weight: 700;
+      font-size: 13px;
+      color: var(--text);
+    }
+    .drop-zone-hint {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      margin-top: 3px;
+    }
+    .source-controls {
+      padding: 0 12px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      border-bottom: 1px solid var(--border);
+    }
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      color: var(--text);
+      cursor: pointer;
+      user-select: none;
+    }
+    .file-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .file-item {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      background: #fff;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .file-item:hover {
+      border-color: var(--primary);
+      box-shadow: var(--shadow-sm);
+    }
+    .file-item.active {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+    }
+    .file-item.skipped {
+      opacity: 0.62;
+      background: #f9fafb;
+    }
+    .file-name {
+      font-size: 12.5px;
+      font-weight: 600;
+      word-break: break-all;
+      color: var(--text);
+    }
+    .file-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-top: 4px;
+      flex-wrap: wrap;
+    }
+    .tag {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .tag-pdf { background: #fee2e2; color: #991b1b; }
+    .tag-docx { background: #dbeafe; color: #1e40af; }
+    .tag-msg { background: #fef3c7; color: #92400e; }
+    .tag-img { background: #dcfce7; color: #166534; }
+    .tag-other { background: #e5e7eb; color: #374151; }
+    .tag-skip { background: #f3f4f6; color: #6b7280; border: 1px solid #d1d5db; }
+    .tag-outmonth { background: #ffedd5; color: #9a3412; }
+    .tag-ok { background: #dcfce7; color: #166534; }
+
+    /* Center Editor Pane */
+    .editor-pane {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .editor-toolbar {
+      padding: 10px 16px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .filter-pills {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+    .pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+    .pill.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .search-box {
+      padding: 5px 10px;
+      border: 1px solid var(--border-strong);
+      border-radius: 7px;
+      font-size: 12.5px;
+      width: 190px;
+      font-family: var(--ui-font);
+    }
+
+    .editor-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 20px 60px;
+    }
+
+    .empty-state {
+      max-width: 540px;
+      margin: 48px auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 32px 28px;
+      text-align: center;
+      box-shadow: var(--shadow-sm);
+    }
+    .empty-state h2 {
+      margin: 8px 0 10px;
+      font-size: 18px;
+      color: var(--primary);
+    }
+    .empty-state p {
+      color: var(--text-muted);
+      margin: 0 0 18px;
+      font-size: 13.5px;
+    }
+    .empty-steps {
+      text-align: left;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 16px;
+      margin-bottom: 20px;
+      font-size: 13px;
+    }
+    .empty-steps ol {
+      margin: 6px 0 0 18px;
+      padding: 0;
+    }
+    .empty-steps li { margin-bottom: 5px; }
+
+    /* Date Group */
+    .date-group {
+      margin-bottom: 22px;
+    }
+    .date-group-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 14px;
+      background: var(--primary-soft);
+      border-left: 4px solid var(--primary);
+      border-radius: 6px;
+      margin-bottom: 10px;
+    }
+    .date-group-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--primary);
+    }
+    .date-group-count {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    /* Event Card */
+    .event-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      margin-bottom: 10px;
+      box-shadow: var(--shadow-sm);
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .event-card:hover {
+      border-color: var(--border-strong);
+    }
+    .event-card.highlight {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(15, 76, 92, 0.15);
+    }
+    .event-card.excluded {
+      opacity: 0.55;
+      background: #f9fafb;
+    }
+    .event-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 9px;
+      flex-wrap: wrap;
+    }
+    .event-head-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .event-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 34px;
+      padding: 2px 7px;
+      background: var(--primary);
+      color: #fff;
+      border-radius: 5px;
+      font-weight: 700;
+      font-size: 12.5px;
+      font-family: var(--doc-font);
+    }
+    .event-input-inline {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 3px 7px;
+      font-size: 12.5px;
+      font-family: var(--ui-font);
+      background: var(--surface-alt);
+      color: var(--text);
+    }
+    .event-input-inline:focus {
+      outline: none;
+      border-color: var(--primary);
+      background: #fff;
+    }
+    .event-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .event-source-chip {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      padding: 2px 7px;
+      border-radius: 5px;
+      max-width: 240px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .event-source-chip:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .event-textarea {
+      width: 100%;
+      min-height: 74px;
+      padding: 9px 11px;
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      font-family: var(--doc-font);
+      font-size: 16px;
+      line-height: 1.65;
+      color: var(--text);
+      resize: vertical;
+      background: #fff;
+    }
+    .event-textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(15, 76, 92, 0.1);
+    }
+
+    /* Sub-items & Photos inside card */
+    .sub-section {
+      margin-top: 9px;
+      padding-top: 9px;
+      border-top: 1px dashed var(--border);
+    }
+    .sub-item-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 5px;
+    }
+    .sub-item-badge {
+      font-family: var(--doc-font);
+      font-weight: 700;
+      color: var(--primary);
+      min-width: 34px;
+      text-align: center;
+    }
+    .sub-item-input {
+      flex: 1;
+      padding: 5px 8px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-family: var(--doc-font);
+      font-size: 14.5px;
+    }
+
+    .photos-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+      gap: 8px;
+      margin-top: 8px;
+    }
+    .photo-card {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px;
+      background: var(--surface-alt);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .photo-card.photo-off {
+      opacity: 0.45;
+    }
+    .photo-thumb-wrap {
+      position: relative;
+      height: 105px;
+      background: #e5e7eb;
+      border-radius: 5px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .photo-thumb-wrap img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+    }
+    .photo-caption-input {
+      width: 100%;
+      padding: 4px 6px;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      font-size: 12px;
+      font-family: var(--ui-font);
+    }
+    .photo-card-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+    }
+
+    /* Right Preview Pane */
+    .preview-pane {
+      background: #dfe5ea;
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .preview-stats {
+      padding: 8px 14px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .preview-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 18px 14px 40px;
+    }
+    .a4-paper {
+      background: #ffffff;
+      width: 100%;
+      max-width: 390px;
+      min-height: 550px;
+      margin: 0 auto;
+      padding: 28px 26px 32px 22px;
+      box-shadow: var(--shadow-md);
+      border: 1px solid #cfd8df;
+      font-family: var(--doc-font);
+      color: #000;
+    }
+    .doc-title {
+      text-align: center;
+      font-weight: 700;
+      font-size: 15px;
+      margin: 0 0 10px;
+      letter-spacing: 0.5px;
+    }
+    .doc-date {
+      text-align: center;
+      font-size: 14.5px;
+      margin: 14px 0 8px;
+    }
+    .doc-item {
+      display: flex;
+      align-items: flex-start;
+      font-size: 13.5px;
+      line-height: 1.55;
+      margin-bottom: 6px;
+      text-align: justify;
+      cursor: pointer;
+      border-radius: 4px;
+      padding: 2px 3px;
+    }
+    .doc-item:hover {
+      background: #f0f9ff;
+    }
+    .doc-item-num {
+      flex-shrink: 0;
+      width: 30px;
+    }
+    .doc-item-body {
+      flex: 1;
+      word-break: break-word;
+    }
+    .doc-sub-item {
+      display: flex;
+      align-items: flex-start;
+      font-size: 13.5px;
+      line-height: 1.5;
+      margin: 2px 0 4px 28px;
+      text-align: justify;
+    }
+    .doc-sub-num {
+      flex-shrink: 0;
+      width: 30px;
+    }
+    .doc-photo-single {
+      text-align: center;
+      margin: 6px 0 3px 16px;
+    }
+    .doc-photo-single img {
+      max-width: 85%;
+      max-height: 170px;
+      border: 1px solid #eee;
+    }
+    .doc-photo-pair {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin: 6px 0 3px 16px;
+    }
+    .doc-photo-pair img {
+      width: 100%;
+      height: 105px;
+      object-fit: cover;
+      border: 1px solid #eee;
+    }
+    .doc-caption {
+      text-align: center;
+      font-size: 10.5px;
+      margin: 2px 0 8px;
+      color: #222;
+    }
+    .doc-footer {
+      margin-top: 24px;
+      padding-top: 8px;
+      border-top: 1px dashed #e2e8f0;
+      text-align: center;
+      font-size: 10px;
+      color: #64748b;
+      font-family: var(--ui-font);
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.5);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 18px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff;
+      border-radius: 12px;
+      width: 100%;
+      max-width: 720px;
+      max-height: 85vh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+      overflow: hidden;
+    }
+    .modal-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--surface-alt);
+    }
+    .modal-header h3 {
+      margin: 0;
+      font-size: 15px;
+      color: var(--primary);
+    }
+    .modal-body {
+      padding: 16px 18px;
+      overflow-y: auto;
+      flex: 1;
+    }
+    .raw-pre {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-family: Consolas, "Microsoft JhengHei", monospace;
+      font-size: 12.5px;
+      line-height: 1.6;
+      max-height: 55vh;
+      overflow-y: auto;
+    }
+
+    /* Toast */
+    .toast-container {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 200;
+    }
+    .toast {
+      background: #1e293b;
+      color: #fff;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+      max-width: 360px;
+      animation: fadeIn 0.2s ease;
+    }
+    .toast.success { background: #166534; }
+    .toast.warn { background: #92400e; }
+    .toast.error { background: #991b1b; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .status-pill {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.18);
+      color: rgba(255, 255, 255, 0.92);
+    }
+  </style>
+</head>
+<body>
+<div class="app-shell">
+  <!-- Top Bar -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">北榮</div>
+      <div>
+        <h1>臺北榮民總醫院｜每月大事記編輯器</h1>
+        <div class="subtitle">依「115年9月份大事記」官方格式範本自動解析、排序、編輯與匯出 .docx</div>
+      </div>
+    </div>
+
+    <div class="period-controls">
+      <label for="rocYear">民國</label>
+      <input id="rocYear" type="number" min="100" max="150" value="115" />
+      <label for="targetMonth">年</label>
+      <select id="targetMonth">
+        <option value="1">1</option><option value="2">2</option><option value="3">3</option>
+        <option value="4">4</option><option value="5">5</option><option value="6">6</option>
+        <option value="7">7</option><option value="8">8</option><option value="9">9</option>
+        <option value="10" selected>10</option><option value="11">11</option><option value="12">12</option>
+      </select>
+      <label>月份大事記</label>
+    </div>
+
+    <div class="top-actions">
+      <button class="btn btn-light" id="btnSelectDir" title="選擇包含當月公文、開會通知單、新聞稿、Email(.msg)與照片的資料夾">📂 選擇資料目錄</button>
+      <button class="btn btn-light" id="btnAddFiles" title="加入單一或多個紀事來源檔案">➕ 加入檔案</button>
+      <button class="btn btn-light" id="btnImportDocx" title="匯入既有大事記 .docx 檔案以繼續編輯">📄 匯入大事記</button>
+      <button class="btn btn-light" id="btnDraftMenu" title="儲存或載入 JSON 編輯草稿">💾 草稿備份</button>
+      <button class="btn btn-light" id="btnTogglePreview" title="顯示或隱藏右側 Word 排版預覽">👁 預覽</button>
+      <button class="btn btn-export" id="btnExportDocx">⬇ 匯出大事記 .docx</button>
+    </div>
+  </header>
+
+  <!-- Hidden file inputs -->
+  <input type="file" id="dirInput" webkitdirectory directory multiple hidden />
+  <input type="file" id="filesInput" multiple accept=".pdf,.docx,.msg,.txt,.eml,.jpg,.jpeg,.png,.webp" hidden />
+  <input type="file" id="docxImportInput" accept=".docx" hidden />
+  <input type="file" id="jsonImportInput" accept=".json" hidden />
+  <input type="file" id="eventPhotoInput" multiple accept="image/*" hidden />
+
+  <!-- Main Workspace -->
+  <main class="workspace" id="workspace">
+    <!-- Left Sidebar -->
+    <aside class="sidebar">
+      <div class="pane-header">
+        <div class="pane-title">📁 資料來源檔案 <span id="fileCountBadge" style="font-weight:500;color:var(--text-muted);">(0)</span></div>
+        <button class="btn btn-outline btn-sm" id="btnClearAll" title="清空目前所有資料">清空</button>
+      </div>
+
+      <div class="drop-zone" id="dropZone">
+        <div class="drop-zone-icon">📂</div>
+        <div class="drop-zone-title">點擊選擇目錄，或拖曳資料夾／檔案至此</div>
+        <div class="drop-zone-hint">支援 .pdf、.docx、.msg、.txt、.eml 及活動照片</div>
+      </div>
+
+      <div class="source-controls">
+        <label class="checkbox-row">
+          <input type="checkbox" id="chkSameMonthOnly" checked />
+          <span>僅納入同月（<span id="lblFilterMonth">10月</span>）紀事資料</span>
+        </label>
+        <label class="checkbox-row">
+          <input type="checkbox" id="chkSkipTemplate" checked />
+          <span>自動略過「*大事記*.docx」範本檔</span>
+        </label>
+      </div>
+
+      <div class="file-list" id="fileList">
+        <div style="padding:18px 8px;text-align:center;color:var(--text-muted);font-size:12.5px;">
+          尚未載入資料目錄或檔案
+        </div>
+      </div>
+    </aside>
+
+    <!-- Center Editor Pane -->
+    <section class="editor-pane">
+      <div class="editor-toolbar">
+        <div class="filter-pills" id="categoryPills">
+          <button class="pill active" data-cat="ALL">全部</button>
+          <button class="pill" data-cat="會議">會議</button>
+          <button class="pill" data-cat="活動">活動</button>
+          <button class="pill" data-cat="規定">規定</button>
+          <button class="pill" data-cat="任免">任免</button>
+          <button class="pill" data-cat="其他">其他</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <input type="text" class="search-box" id="searchInput" placeholder="搜尋紀事內容、單位、檔名…" />
+          <button class="btn btn-primary btn-sm" id="btnAddManual">＋ 手動新增紀事</button>
+        </div>
+      </div>
+
+      <div class="editor-scroll" id="editorScroll">
+        <!-- Populated dynamically -->
+      </div>
+    </section>
+
+    <!-- Right Preview Pane -->
+    <aside class="preview-pane" id="previewPane">
+      <div class="pane-header">
+        <div class="pane-title">📄 Word 排版即時預覽</div>
+        <span style="font-size:11.5px;color:var(--text-muted);">標楷體 18pt・A4</span>
+      </div>
+      <div class="preview-stats" id="previewStats">
+        <span>0 個日期｜0 則紀事｜0 張照片</span>
+        <span id="pdfEngineBadge" style="font-size:11px;color:var(--primary);">離線引擎就緒</span>
+      </div>
+      <div class="preview-scroll">
+        <div class="a4-paper" id="a4Preview">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<!-- Raw Source Viewer Modal -->
+<div class="modal-backdrop" id="rawModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="rawModalTitle">來源檔案原始解析文字</h3>
+      <button class="btn btn-outline btn-sm" id="btnCloseRawModal">關閉</button>
+    </div>
+    <div class="modal-body">
+      <div id="rawModalMeta" style="font-size:12.5px;color:var(--text-muted);margin-bottom:10px;"></div>
+      <pre class="raw-pre" id="rawModalContent"></pre>
+    </div>
+  </div>
+</div>
+
+<!-- Draft Backup Modal -->
+<div class="modal-backdrop" id="draftModal">
+  <div class="modal" style="max-width:460px;">
+    <div class="modal-header">
+      <h3>草稿備份與還原</h3>
+      <button class="btn btn-outline btn-sm" id="btnCloseDraftModal">關閉</button>
+    </div>
+    <div class="modal-body" style="display:flex;flex-direction:column;gap:12px;">
+      <p style="margin:0;color:var(--text-muted);font-size:13px;">
+        系統會自動將文字編輯進度暫存於瀏覽器；若需跨電腦接續編輯（含所有圖片與圖說），可匯出 JSON 草稿檔保存。
+      </p>
+      <button class="btn btn-primary" id="btnExportJson">⬇ 下載 JSON 編輯草稿</button>
+      <button class="btn btn-outline" id="btnImportJson">📂 載入 JSON 編輯草稿</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+/* ============================================================================
+ * 臺北榮民總醫院｜每月大事記編輯器 (Standalone Offline-First HTML5 App)
+ * - Built-in pure-JS ZIP Reader/Writer (DOCX read & generate, zero deps)
+ * - Built-in pure-JS OLE2 CFBF Parser (Outlook .msg text & image extraction)
+ * - Dual-engine PDF Text Extractor (pdf.js when online + built-in pure-JS
+ *   FlateDecode + ToUnicode CMap coordinate extractor when offline)
+ * - Tailored Taipei VGH Document Parsers (開會通知單、新聞稿、合作社電影、公文任免/規定)
+ * - Exact OOXML .docx Generator matching「臺北榮民總醫院115年9月份大事記.docx」
+ * ============================================================================ */
+
+const STATE = {
+  rocYear: 115,
+  targetMonth: 10,
+  sameMonthOnly: true,
+  skipTemplate: true,
+  activeCategory: 'ALL',
+  searchQuery: '',
+  selectedFileId: null,
+  photoTargetEventId: null,
+  sourceFiles: [],   // { id, name, ext, size, status, reason, rawText, detectedYear, detectedMonth, detectedDay, eventId, images[] }
+  events: [],        // { id, sourceFileId, sourceName, rocYear, month, day, timeStr, category, unit, title, location, host, text, subItems[], images[{id, dataUrl, mime, width, height, caption, enabled}], photoLayout:'single'|'pair', included, parsedMeta }
+  unmatchedImages: [] // { id, name, day, month, dataUrl, mime, width, height }
+};
+
+const WEEKDAYS_ZH = ['日', '一', '二', '三', '四', '五', '六'];
+const CN_NUMS = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十',
+  '十一', '十二', '十三', '十四', '十五', '十六', '十七', '十八', '十九', '二十',
+  '二十一', '二十二', '二十三', '二十四', '二十五', '二十六', '二十七', '二十八', '二十九', '三十',
+  '三十一', '三十二', '三十三', '三十四', '三十五', '三十六', '三十七', '三十八', '三十九', '四十'];
+
+// 臺北榮總發文字號簡稱 -> 承辦單位對照表
+const VGH_UNIT_MAP = {
+  '人': '人事室',
+  '工': '工務室',
+  '護': '護理部',
+  '總': '總務室',
+  '補': '補給室',
+  '企': '醫務企管部',
+  '教': '教學部',
+  '研': '醫學研究部',
+  '品': '品質管理中心',
+  '感': '感染管制中心',
+  '資': '資訊室',
+  '主': '主計室',
+  '政': '政風室',
+  '社': '社會工作室',
+  '職': '職業安全衛生室',
+  '醫工': '醫學工程室',
+  '公': '公共事務室',
+  '復': '復健醫學部',
+  '內': '內科部',
+  '外': '外科部',
+  '兒': '兒童醫學部',
+  '婦': '婦女醫學部',
+  '眼': '眼科部',
+  '皮': '皮膚部',
+  '核': '核醫部',
+  '泌': '泌尿部',
+  '急': '急診部',
+  '胸': '胸腔部',
+  '藥': '藥學部',
+  '傳': '傳統醫學部',
+  '影': '影像診療部',
+  '病': '病理檢驗部',
+  '麻': '麻醉部',
+  '營': '營養部',
+  '毒': '職業醫學及臨床毒物部',
+  '乳': '乳房醫學中心',
+  '腫': '重粒子及放射腫瘤部'
+};
+
+// 常見長官職稱姓名補全對照（當公文僅寫「洪主任秘書」等簡稱時，亦會優先從簽核頁擷取）
+const KNOWN_LEADERS = [
+  { key: '陳院長', full: '陳院長威明' },
+  { key: '李副院長', full: '李副院長偉強' },
+  { key: '林副院長', full: '林副院長永煬' },
+  { key: '王副院長', full: '王副院長署君' },
+  { key: '曾副院長', full: '曾副院長令民' },
+  { key: '楊副院長', full: '楊副院長慕華' },
+  { key: '洪主任秘書', full: '洪主任秘書志成' }
+];
+
+/* ============================================================================
+ * Utilities
+ * ============================================================================ */
+function uid(prefix = 'id') {
+  return prefix + '_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+}
+
+function getChineseNum(n) {
+  if (n > 0 && n < CN_NUMS.length) return CN_NUMS[n];
+  return String(n);
+}
+
+function getWeekdayZh(rocYear, month, day) {
+  const y = (parseInt(rocYear, 10) || 115) + 1911;
+  const d = new Date(y, (parseInt(month, 10) || 1) - 1, parseInt(day, 10) || 1);
+  if (isNaN(d.getTime())) return '';
+  return WEEKDAYS_ZH[d.getDay()];
+}
+
+function escapeXml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function toast(msg, type = 'info') {
+  const c = document.getElementById('toastContainer');
+  const el = document.createElement('div');
+  el.className = 'toast ' + type;
+  el.textContent = msg;
+  c.appendChild(el);
+  setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 250); }, 3400);
+}
+
+function uint8ToBase64(bytes) {
+  let binary = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
+function base64ToUint8(b64) {
+  const bin = atob(b64);
+  const arr = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return arr;
+}
+
+function getImageDimensions(dataUrl) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve({ width: img.naturalWidth || 800, height: img.naturalHeight || 600 });
+    img.onerror = () => resolve({ width: 800, height: 600 });
+    img.src = dataUrl;
+  });
+}
+
+function formatTimeOrder(timeStr) {
+  if (!timeStr) return 9999;
+  const m = timeStr.match(/(上午|中午|下午|晚上)?\s*(\d{1,2})\s*[時點:：](\d{1,2})?/);
+  if (!m) return 9999;
+  const period = m[1] || '';
+  let h = parseInt(m[2], 10);
+  const min = parseInt(m[3] || '0', 10);
+  if ((period === '下午' || period === '晚上') && h < 12) h += 12;
+  if (period === '中午' && h < 11) h += 12;
+  return h * 60 + min;
+}
+
+/* ============================================================================
+ * Pure-JS ZIP Reader & Writer (Zero Dependencies, Offline Ready)
+ * ============================================================================ */
+const CRC_TABLE = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+    t[n] = c >>> 0;
+  }
+  return t;
+})();
+
+function crc32(bytes) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+
+async function inflateBytes(compressed, format = 'deflate-raw') {
+  const ds = new DecompressionStream(format);
+  const writer = ds.writable.getWriter();
+  writer.write(compressed);
+  writer.close();
+  const chunks = [];
+  const reader = ds.readable.getReader();
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    total += value.length;
+  }
+  const out = new Uint8Array(total);
+  let off = 0;
+  for (const ch of chunks) { out.set(ch, off); off += ch.length; }
+  return out;
+}
+
+async function readZip(arrayBuffer) {
+  const bytes = new Uint8Array(arrayBuffer);
+  const view = new DataView(arrayBuffer);
+  // Find End of Central Directory (0x06054b50)
+  let eocd = -1;
+  const minPos = Math.max(0, bytes.length - 65557);
+  for (let i = bytes.length - 22; i >= minPos; i--) {
+    if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error('無效的 ZIP / DOCX 檔案');
+  const cdCount = view.getUint16(eocd + 10, true);
+  const cdOffset = view.getUint32(eocd + 16, true);
+  const dec = new TextDecoder('utf-8');
+  const files = {};
+  let pos = cdOffset;
+  for (let i = 0; i < cdCount; i++) {
+    if (view.getUint32(pos, true) !== 0x02014b50) break;
+    const method = view.getUint16(pos + 10, true);
+    const compSize = view.getUint32(pos + 20, true);
+    const nameLen = view.getUint16(pos + 28, true);
+    const extraLen = view.getUint16(pos + 30, true);
+    const commentLen = view.getUint16(pos + 32, true);
+    const localOffset = view.getUint32(pos + 42, true);
+    const name = dec.decode(bytes.subarray(pos + 46, pos + 46 + nameLen));
+    pos += 46 + nameLen + extraLen + commentLen;
+
+    // Read local header
+    const lNameLen = view.getUint16(localOffset + 26, true);
+    const lExtraLen = view.getUint16(localOffset + 28, true);
+    const dataStart = localOffset + 30 + lNameLen + lExtraLen;
+    const compData = bytes.subarray(dataStart, dataStart + compSize);
+
+    files[name] = {
+      name,
+      method,
+      compData,
+      async asUint8Array() {
+        if (method === 0) return new Uint8Array(compData);
+        if (method === 8) return await inflateBytes(compData, 'deflate-raw');
+        throw new Error('不支援的壓縮方式: ' + method);
+      },
+      async asText() {
+        const u8 = await this.asUint8Array();
+        return new TextDecoder('utf-8').decode(u8);
+      }
+    };
+  }
+  return files;
+}
+
+function createZip(entries) {
+  // entries: [{ name: string, data: Uint8Array | string }]
+  const enc = new TextEncoder();
+  const localParts = [];
+  const cdParts = [];
+  let offset = 0;
+  const now = new Date();
+  const dosTime = ((now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1)) & 0xFFFF;
+  const dosDate = (((Math.max(1980, now.getFullYear()) - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate()) & 0xFFFF;
+
+  for (const item of entries) {
+    const nameBytes = enc.encode(item.name);
+    const dataBytes = (typeof item.data === 'string') ? enc.encode(item.data) : item.data;
+    const crc = crc32(dataBytes);
+    const size = dataBytes.length;
+
+    // Local File Header (30 + nameLen)
+    const lfh = new Uint8Array(30 + nameBytes.length);
+    const lv = new DataView(lfh.buffer);
+    lv.setUint32(0, 0x04034b50, true);
+    lv.setUint16(4, 20, true);        // version needed
+    lv.setUint16(6, 0x0800, true);    // UTF-8 flag
+    lv.setUint16(8, 0, true);         // method: store
+    lv.setUint16(10, dosTime, true);
+    lv.setUint16(12, dosDate, true);
+    lv.setUint32(14, crc, true);
+    lv.setUint32(18, size, true);
+    lv.setUint32(22, size, true);
+    lv.setUint16(26, nameBytes.length, true);
+    lv.setUint16(28, 0, true);
+    lfh.set(nameBytes, 30);
+
+    localParts.push(lfh, dataBytes);
+
+    // Central Directory Header (46 + nameLen)
+    const cdh = new Uint8Array(46 + nameBytes.length);
+    const cv = new DataView(cdh.buffer);
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 20, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint16(8, 0x0800, true);
+    cv.setUint16(10, 0, true);
+    cv.setUint16(12, dosTime, true);
+    cv.setUint16(14, dosDate, true);
+    cv.setUint32(16, crc, true);
+    cv.setUint32(20, size, true);
+    cv.setUint32(24, size, true);
+    cv.setUint16(28, nameBytes.length, true);
+    cv.setUint16(30, 0, true);
+    cv.setUint16(32, 0, true);
+    cv.setUint16(34, 0, true);
+    cv.setUint16(36, 0, true);
+    cv.setUint32(38, 0, true);
+    cv.setUint32(42, offset, true);
+    cdh.set(nameBytes, 46);
+
+    cdParts.push(cdh);
+    offset += lfh.length + size;
+  }
+
+  let cdSize = 0;
+  for (const p of cdParts) cdSize += p.length;
+
+  const eocd = new Uint8Array(22);
+  const ev = new DataView(eocd.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(4, 0, true);
+  ev.setUint16(6, 0, true);
+  ev.setUint16(8, entries.length, true);
+  ev.setUint16(10, entries.length, true);
+  ev.setUint32(12, cdSize, true);
+  ev.setUint32(16, offset, true);
+  ev.setUint16(20, 0, true);
+
+  return new Blob([...localParts, ...cdParts, eocd], {
+    type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+  });
+}
+
+/* ============================================================================
+ * Pure-JS OLE2 CFBF / Outlook .MSG Parser (Offline Ready)
+ * ============================================================================ */
+function parseMsgFile(arrayBuffer) {
+  const bytes = new Uint8Array(arrayBuffer);
+  const view = new DataView(arrayBuffer);
+  // Check OLE2 magic D0 CF 11 E0 A1 B1 1A E1
+  if (bytes.length < 512 || view.getUint32(0, false) !== 0xD0CF11E0 || view.getUint32(4, false) !== 0xA1B11AE1) {
+    throw new Error('非標準 Outlook .msg (OLE2) 格式');
+  }
+
+  const sectorSize = 1 << view.getUint16(30, true);
+  const miniSectorSize = 1 << view.getUint16(32, true);
+  const firstDirSector = view.getUint32(48, true);
+  const miniCutoff = view.getUint32(56, true);
+  const firstMiniFatSector = view.getUint32(60, true);
+  const numMiniFatSectors = view.getUint32(64, true);
+  const firstDifatSector = view.getUint32(68, true);
+  const numDifatSectors = view.getUint32(72, true);
+
+  const ENDOFCHAIN = 0xFFFFFFFE;
+  const FREESECT = 0xFFFFFFFF;
+
+  function readSector(secId) {
+    const start = (secId + 1) * sectorSize;
+    return bytes.subarray(start, Math.min(bytes.length, start + sectorSize));
+  }
+
+  // 1. Collect FAT sector IDs from header DIFAT (109 entries at offset 76) + extended DIFAT chain
+  const fatSectors = [];
+  for (let i = 0; i < 109; i++) {
+    const s = view.getUint32(76 + i * 4, true);
+    if (s !== FREESECT && s !== ENDOFCHAIN) fatSectors.push(s);
+  }
+  let difatSec = firstDifatSector;
+  let difatGuard = 0;
+  while (difatSec !== ENDOFCHAIN && difatSec !== FREESECT && difatGuard++ < numDifatSectors + 5) {
+    const sec = readSector(difatSec);
+    const sv = new DataView(sec.buffer, sec.byteOffset, sec.byteLength);
+    const perSec = (sectorSize / 4) - 1;
+    for (let i = 0; i < perSec; i++) {
+      const s = sv.getUint32(i * 4, true);
+      if (s !== FREESECT && s !== ENDOFCHAIN) fatSectors.push(s);
+    }
+    difatSec = sv.getUint32(perSec * 4, true);
+  }
+
+  // 2. Build FAT array
+  const fat = [];
+  for (const fs of fatSectors) {
+    const sec = readSector(fs);
+    const sv = new DataView(sec.buffer, sec.byteOffset, sec.byteLength);
+    for (let i = 0; i < sec.byteLength / 4; i++) fat.push(sv.getUint32(i * 4, true));
+  }
+
+  function readChain(startSec, maxBytes) {
+    const chunks = [];
+    let s = startSec;
+    let total = 0;
+    let guard = 0;
+    while (s !== ENDOFCHAIN && s !== FREESECT && s < fat.length && guard++ < 50000) {
+      const sec = readSector(s);
+      chunks.push(sec);
+      total += sec.length;
+      if (maxBytes !== undefined && total >= maxBytes) break;
+      s = fat[s];
+    }
+    const len = maxBytes !== undefined ? Math.min(total, maxBytes) : total;
+    const out = new Uint8Array(len);
+    let off = 0;
+    for (const ch of chunks) {
+      const copyLen = Math.min(ch.length, len - off);
+      if (copyLen <= 0) break;
+      out.set(ch.subarray(0, copyLen), off);
+      off += copyLen;
+    }
+    return out;
+  }
+
+  // 3. Build MiniFAT
+  const miniFat = [];
+  if (firstMiniFatSector !== ENDOFCHAIN && firstMiniFatSector !== FREESECT && numMiniFatSectors > 0) {
+    const mfBytes = readChain(firstMiniFatSector, numMiniFatSectors * sectorSize);
+    const mfv = new DataView(mfBytes.buffer, mfBytes.byteOffset, mfBytes.byteLength);
+    for (let i = 0; i < mfBytes.byteLength / 4; i++) miniFat.push(mfv.getUint32(i * 4, true));
+  }
+
+  // 4. Read Directory Entries
+  const dirBytes = readChain(firstDirSector);
+  const dv = new DataView(dirBytes.buffer, dirBytes.byteOffset, dirBytes.byteLength);
+  const utf16 = new TextDecoder('utf-16le');
+  const entries = [];
+  for (let off = 0; off + 128 <= dirBytes.length; off += 128) {
+    const nameLen = dv.getUint16(off + 64, true);
+    const type = dirBytes[off + 66]; // 1=storage, 2=stream, 5=root
+    const leftId = dv.getInt32(off + 68, true);
+    const rightId = dv.getInt32(off + 72, true);
+    const childId = dv.getInt32(off + 76, true);
+    const startSec = dv.getUint32(off + 116, true);
+    const size = dv.getUint32(off + 120, true);
+    const name = nameLen >= 2 ? utf16.decode(dirBytes.subarray(off, off + nameLen - 2)) : '';
+    entries.push({ id: entries.length, name, type, leftId, rightId, childId, startSec, size });
+  }
+
+  // 5. Read Root MiniStream
+  const rootEntry = entries[0];
+  const miniStream = (rootEntry && rootEntry.startSec !== ENDOFCHAIN && rootEntry.size > 0)
+    ? readChain(rootEntry.startSec, rootEntry.size)
+    : new Uint8Array(0);
+
+  function readStream(entry) {
+    if (!entry || entry.size === 0 || entry.startSec === ENDOFCHAIN || entry.startSec === FREESECT) {
+      return new Uint8Array(0);
+    }
+    if (entry.size < miniCutoff && miniStream.length > 0) {
+      const out = new Uint8Array(entry.size);
+      let s = entry.startSec;
+      let off = 0;
+      let guard = 0;
+      while (s !== ENDOFCHAIN && s !== FREESECT && off < entry.size && guard++ < 50000) {
+        const srcOff = s * miniSectorSize;
+        const copyLen = Math.min(miniSectorSize, entry.size - off, Math.max(0, miniStream.length - srcOff));
+        if (copyLen <= 0) break;
+        out.set(miniStream.subarray(srcOff, srcOff + copyLen), off);
+        off += copyLen;
+        s = miniFat[s];
+      }
+      return out;
+    }
+    return readChain(entry.startSec, entry.size);
+  }
+
+  // 6. Traverse Storage Tree to separate Root properties vs Attachment storages
+  function collectChildren(storageEntry) {
+    const list = [];
+    if (!storageEntry || storageEntry.childId < 0) return list;
+    const stack = [storageEntry.childId];
+    const visited = new Set();
+    while (stack.length) {
+      const idx = stack.pop();
+      if (idx < 0 || idx >= entries.length || visited.has(idx)) continue;
+      visited.add(idx);
+      const e = entries[idx];
+      list.push(e);
+      if (e.leftId >= 0) stack.push(e.leftId);
+      if (e.rightId >= 0) stack.push(e.rightId);
+    }
+    return list;
+  }
+
+  function decodeProp(entry, propType) {
+    const raw = readStream(entry);
+    if (propType === '001F') return utf16.decode(raw).replace(/\0+$/, '');
+    if (propType === '001E') {
+      try { return new TextDecoder('big5').decode(raw).replace(/\0+$/, ''); }
+      catch { return new TextDecoder('utf-8').decode(raw).replace(/\0+$/, ''); }
+    }
+    return raw;
+  }
+
+  const rootChildren = collectChildren(rootEntry);
+  const props = {};
+  const attachments = [];
+
+  for (const child of rootChildren) {
+    if (child.type === 2) {
+      const m = child.name.match(/^__substg1\.0_([0-9A-F]{4})([0-9A-F]{4})$/i);
+      if (m) {
+        const tag = m[1].toUpperCase();
+        const ptype = m[2].toUpperCase();
+        props[tag] = decodeProp(child, ptype);
+      }
+    } else if (child.type === 1 && child.name.startsWith('__attach_version1.0_')) {
+      const attChildren = collectChildren(child);
+      const att = {};
+      for (const ac of attChildren) {
+        if (ac.type !== 2) continue;
+        const m = ac.name.match(/^__substg1\.0_([0-9A-F]{4})([0-9A-F]{4})$/i);
+        if (!m) continue;
+        const tag = m[1].toUpperCase();
+        const ptype = m[2].toUpperCase();
+        if (tag === '3701' && ptype === '0102') att.data = readStream(ac);
+        else if (tag === '3707') att.filename = decodeProp(ac, ptype);
+        else if (tag === '3704' && !att.filename) att.filename = decodeProp(ac, ptype);
+        else if (tag === '370E') att.mime = decodeProp(ac, ptype);
+      }
+      if (att.data && att.data.length > 100) attachments.push(att);
+    }
+  }
+
+  let body = typeof props['1000'] === 'string' ? props['1000'] : '';
+  if (!body && props['1013']) {
+    const htmlStr = (props['1013'] instanceof Uint8Array)
+      ? new TextDecoder('utf-8').decode(props['1013'])
+      : String(props['1013']);
+    const tmp = document.createElement('div');
+    tmp.innerHTML = htmlStr.replace(/<style[\s\S]*?<\/style>/gi, '');
+    body = (tmp.textContent || '').trim();
+  }
+
+  return {
+    subject: typeof props['0037'] === 'string' ? props['0037'].trim() : '',
+    sender: typeof props['0C1A'] === 'string' ? props['0C1A'].trim() : '',
+    headers: typeof props['007D'] === 'string' ? props['007D'] : '',
+    body: body.replace(/\r\n/g, '\n').trim(),
+    attachments
+  };
+}
+
+/* ============================================================================
+ * Dual-Engine PDF Text Extractor (pdf.js online + Pure-JS Flate/ToUnicode offline)
+ * ============================================================================ */
+async function extractPdfTextWithPdfJs(arrayBuffer) {
+  if (!window.pdfjsLib) return null;
+  try {
+    // Use disableWorker so file:// protocol never triggers CORS worker errors
+    const loadingTask = window.pdfjsLib.getDocument({
+      data: new Uint8Array(arrayBuffer.slice(0)),
+      disableWorker: true,
+      useSystemFonts: true
+    });
+    const pdf = await loadingTask.promise;
+    const pages = [];
+    for (let p = 1; p <= pdf.numPages; p++) {
+      const page = await pdf.getPage(p);
+      const tc = await page.getTextContent();
+      // Group text items by Y coordinate (tolerance 3pt) for clean lines
+      const rows = [];
+      for (const item of tc.items) {
+        if (!item.str) continue;
+        const x = item.transform[4];
+        const y = item.transform[5];
+        const trimmed = item.str.trim();
+        // 略過公文左側裝訂線符號（裝／訂／線／……）避免與同行欄位黏連
+        if (/^[…⋯]+$/.test(trimmed) || (x < 55 && /^[裝訂線]$/.test(trimmed))) continue;
+        let row = rows.find(r => Math.abs(r.y - y) < 3.5);
+        if (!row) { row = { y, items: [] }; rows.push(row); }
+        row.items.push({ x, str: item.str });
+      }
+      rows.sort((a, b) => b.y - a.y);
+      const pageLines = rows.map(r => {
+        r.items.sort((a, b) => a.x - b.x);
+        return r.items.map(i => i.str).join('');
+      });
+      pages.push(pageLines.join('\n'));
+    }
+    return pages.join('\n--- PAGE ---\n');
+  } catch (e) {
+    console.warn('pdf.js fallback to built-in parser:', e);
+    return null;
+  }
+}
+
+function parseToUnicodeCMap(cmapText) {
+  const map = new Map();
+  let codeLen = 4; // default 2-byte hex = 4 hex chars
+  const csMatch = cmapText.match(/begincodespacerange([\s\S]*?)endcodespacerange/);
+  if (csMatch) {
+    const hm = csMatch[1].match(/<([0-9A-Fa-f]+)>/);
+    if (hm) codeLen = hm[1].length;
+  }
+
+  function hexToStr(hex) {
+    let s = '';
+    for (let i = 0; i < hex.length; i += 4) {
+      const cp = parseInt(hex.slice(i, i + 4), 16);
+      if (!isNaN(cp)) s += String.fromCharCode(cp);
+    }
+    return s;
+  }
+
+  // beginbfchar ... endbfchar
+  const bfcharBlocks = cmapText.matchAll(/beginbfchar([\s\S]*?)endbfchar/g);
+  for (const blk of bfcharBlocks) {
+    const pairs = blk[1].matchAll(/<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>/g);
+    for (const m of pairs) {
+      map.set(m[1].toUpperCase(), hexToStr(m[2]));
+    }
+  }
+
+  // beginbfrange ... endbfrange
+  const bfrangeBlocks = cmapText.matchAll(/beginbfrange([\s\S]*?)endbfrange/g);
+  for (const blk of bfrangeBlocks) {
+    const lines = blk[1].split(/\r?\n/);
+    for (const line of lines) {
+      // Case 1: <start> <end> <dstStart>
+      const m1 = line.match(/<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>/);
+      if (m1) {
+        const s = parseInt(m1[1], 16);
+        const e = parseInt(m1[2], 16);
+        let dst = parseInt(m1[3], 16);
+        const pad = m1[1].length;
+        for (let c = s; c <= e; c++, dst++) {
+          map.set(c.toString(16).toUpperCase().padStart(pad, '0'), String.fromCharCode(dst));
+        }
+        continue;
+      }
+      // Case 2: <start> <end> [<dst1> <dst2> ...]
+      const m2 = line.match(/<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*\[([^\]]+)\]/);
+      if (m2) {
+        const s = parseInt(m2[1], 16);
+        const pad = m2[1].length;
+        const dsts = [...m2[3].matchAll(/<([0-9A-Fa-f]+)>/g)];
+        for (let i = 0; i < dsts.length; i++) {
+          map.set((s + i).toString(16).toUpperCase().padStart(pad, '0'), hexToStr(dsts[i][1]));
+        }
+      }
+    }
+  }
+  return { map, codeLen };
+}
+
+async function extractPdfTextOffline(arrayBuffer) {
+  const bytes = new Uint8Array(arrayBuffer);
+  // Decode raw PDF as latin1 so byte offsets match char indices 1:1
+  let raw = '';
+  const CHUNK = 0x8000;
+  for (let i = 0; i < bytes.length; i += CHUNK) {
+    raw += String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK));
+  }
+
+  // 1. Parse all indirect objects
+  const objects = new Map();
+  const objRegex = /(\d+)\s+\d+\s+obj\b/g;
+  let match;
+  while ((match = objRegex.exec(raw)) !== null) {
+    const objNum = parseInt(match[1], 10);
+    const bodyStart = match.index + match[0].length;
+    const endIdx = raw.indexOf('endobj', bodyStart);
+    if (endIdx < 0) break;
+    const bodyStr = raw.slice(bodyStart, endIdx);
+    const streamPos = bodyStr.indexOf('stream');
+    if (streamPos >= 0) {
+      const dict = bodyStr.slice(0, streamPos);
+      let sOff = bodyStart + streamPos + 6;
+      if (bytes[sOff] === 13 && bytes[sOff + 1] === 10) sOff += 2;
+      else if (bytes[sOff] === 10 || bytes[sOff] === 13) sOff += 1;
+      const endStreamPos = bodyStr.indexOf('endstream', streamPos + 6);
+      let sEnd = endStreamPos >= 0 ? (bodyStart + endStreamPos) : endIdx;
+      while (sEnd > sOff && (bytes[sEnd - 1] === 10 || bytes[sEnd - 1] === 13)) sEnd--;
+      objects.set(objNum, { dict, streamBytes: bytes.subarray(sOff, sEnd), raw: bodyStr });
+    } else {
+      objects.set(objNum, { dict: bodyStr, streamBytes: null, raw: bodyStr });
+    }
+  }
+
+  async function getStreamText(objNum) {
+    const obj = objects.get(objNum);
+    if (!obj || !obj.streamBytes) return '';
+    if (obj.decoded !== undefined) return obj.decoded;
+    let outBytes = obj.streamBytes;
+    if (/\/FlateDecode\b/.test(obj.dict)) {
+      try {
+        outBytes = await inflateBytes(obj.streamBytes, 'deflate');
+      } catch {
+        try { outBytes = await inflateBytes(obj.streamBytes.subarray(2), 'deflate-raw'); }
+        catch { outBytes = new Uint8Array(0); }
+      }
+    }
+    let s = '';
+    for (let i = 0; i < outBytes.length; i += CHUNK) {
+      s += String.fromCharCode.apply(null, outBytes.subarray(i, i + CHUNK));
+    }
+    obj.decoded = s;
+    return s;
+  }
+
+  // 2. Build FontObjNum -> ToUnicode CMap
+  const fontCmaps = new Map();
+  for (const [objNum, obj] of objects.entries()) {
+    const tuMatch = obj.dict.match(/\/ToUnicode\s+(\d+)\s+\d+\s+R/);
+    if (tuMatch) {
+      const tuObjNum = parseInt(tuMatch[1], 10);
+      const cmapStr = await getStreamText(tuObjNum);
+      if (cmapStr) fontCmaps.set(objNum, parseToUnicodeCMap(cmapStr));
+    }
+  }
+
+  // 3. Find Page objects in order (or fallback to all content streams)
+  const pageObjs = [];
+  for (const [objNum, obj] of objects.entries()) {
+    if (/\/Type\s*\/Page\b/.test(obj.dict) && !/\/Type\s*\/Pages\b/.test(obj.dict)) {
+      pageObjs.push({ objNum, obj });
+    }
+  }
+  pageObjs.sort((a, b) => a.objNum - b.objNum);
+
+  function resolveFontMap(pageDict) {
+    const map = new Map(); // '/F4' -> CMap
+    let fontBlock = '';
+    // Inline /Font << ... >> or indirect /Font N 0 R or /Resources N 0 R
+    let searchDict = pageDict;
+    const resRef = pageDict.match(/\/Resources\s+(\d+)\s+\d+\s+R/);
+    if (resRef && objects.has(parseInt(resRef[1], 10))) {
+      searchDict += '\n' + objects.get(parseInt(resRef[1], 10)).dict;
+    }
+    const fontRef = searchDict.match(/\/Font\s+(\d+)\s+\d+\s+R/);
+    if (fontRef && objects.has(parseInt(fontRef[1], 10))) {
+      fontBlock = objects.get(parseInt(fontRef[1], 10)).dict;
+    } else {
+      const fm = searchDict.match(/\/Font\s*<<([\s\S]*?)>>/);
+      if (fm) fontBlock = fm[1];
+    }
+    const refs = fontBlock.matchAll(/(\/[A-Za-z0-9_.-]+)\s+(\d+)\s+\d+\s+R/g);
+    for (const r of refs) {
+      const fname = r[1];
+      const fObj = parseInt(r[2], 10);
+      if (fontCmaps.has(fObj)) map.set(fname, fontCmaps.get(fObj));
+    }
+    return map;
+  }
+
+  function decodeHexText(hexStr, cmap) {
+    const clean = hexStr.replace(/\s+/g, '').toUpperCase();
+    if (!cmap) {
+      let s = '';
+      for (let i = 0; i < clean.length; i += 2) {
+        const c = parseInt(clean.slice(i, i + 2), 16);
+        if (c >= 32 && c < 127) s += String.fromCharCode(c);
+      }
+      return s;
+    }
+    const step = cmap.codeLen || 4;
+    let out = '';
+    for (let i = 0; i < clean.length; i += step) {
+      const code = clean.slice(i, i + step);
+      if (cmap.map.has(code)) out += cmap.map.get(code);
+      else if (step === 4 && cmap.map.has(code.slice(2))) out += cmap.map.get(code.slice(2));
+    }
+    return out;
+  }
+
+  function decodeLiteralText(lit) {
+    return lit
+      .replace(/\\n/g, '\n').replace(/\\r/g, '\r').replace(/\\t/g, '\t')
+      .replace(/\\([()\\])/g, '$1');
+  }
+
+  function extractFromContentStream(stream, fontMap) {
+    const items = [];
+    const btBlocks = stream.matchAll(/\bBT\b([\s\S]*?)\bET\b/g);
+    for (const blk of btBlocks) {
+      const body = blk[1];
+      let curFont = null;
+      let tx = 0, ty = 0;
+      let ySign = 1;
+      // Tokenize PDF text operators sequentially
+      const tokRegex = /(\/[A-Za-z0-9_.-]+)\s+[\d.-]+\s+Tf|([\d.-]+)\s+([\d.-]+)\s+([\d.-]+)\s+([\d.-]+)\s+([\d.-]+)\s+([\d.-]+)\s+Tm|([\d.-]+)\s+([\d.-]+)\s+T[dD]|<([0-9A-Fa-f\s]+)>\s*Tj|\(((?:\\.|[^\\)])*)\)\s*Tj|\[([\s\S]*?)\]\s*TJ/g;
+      let tm;
+      while ((tm = tokRegex.exec(body)) !== null) {
+        if (tm[1]) {
+          curFont = fontMap.get(tm[1]) || null;
+        } else if (tm[6] !== undefined) {
+          ySign = parseFloat(tm[5]) < 0 ? -1 : 1;
+          tx = parseFloat(tm[6]);
+          ty = parseFloat(tm[7]);
+        } else if (tm[8] !== undefined) {
+          tx += parseFloat(tm[8]);
+          ty += parseFloat(tm[9]) * ySign;
+        } else if (tm[10] !== undefined) {
+          const str = decodeHexText(tm[10], curFont);
+          if (str) items.push({ x: tx, y: ty, ySign, str });
+        } else if (tm[11] !== undefined) {
+          const str = decodeLiteralText(tm[11]);
+          if (str) items.push({ x: tx, y: ty, ySign, str });
+        } else if (tm[12] !== undefined) {
+          const arr = tm[12];
+          let str = '';
+          const parts = arr.matchAll(/<([0-9A-Fa-f\s]+)>|\(((?:\\.|[^\\)])*)\)/g);
+          for (const p of parts) {
+            if (p[1] !== undefined) str += decodeHexText(p[1], curFont);
+            else if (p[2] !== undefined) str += decodeLiteralText(p[2]);
+          }
+          if (str) items.push({ x: tx, y: ty, ySign, str });
+        }
+      }
+    }
+    // Group by Y line
+    const rows = [];
+    for (const it of items) {
+      let row = rows.find(r => Math.abs(r.y - it.y) < 4.5);
+      if (!row) { row = { y: it.y, ySign: it.ySign, items: [] }; rows.push(row); }
+      row.items.push(it);
+    }
+    // If Skia inverted matrix (ySign = -1), smaller Y is top; standard PDF (ySign = 1), larger Y is top
+    const inverted = rows.some(r => r.ySign < 0);
+    rows.sort((a, b) => inverted ? (a.y - b.y) : (b.y - a.y));
+    return rows.map(r => {
+      r.items.sort((a, b) => a.x - b.x);
+      return r.items.map(i => i.str).join('');
+    }).join('\n');
+  }
+
+  const pagesText = [];
+  for (const { obj } of pageObjs) {
+    const fontMap = resolveFontMap(obj.dict);
+    const contentIds = [];
+    const arrMatch = obj.dict.match(/\/Contents\s*\[([^\]]+)\]/);
+    if (arrMatch) {
+      for (const m of arrMatch[1].matchAll(/(\d+)\s+\d+\s+R/g)) contentIds.push(parseInt(m[1], 10));
+    } else {
+      const single = obj.dict.match(/\/Contents\s+(\d+)\s+\d+\s+R/);
+      if (single) contentIds.push(parseInt(single[1], 10));
+    }
+    let pageStr = '';
+    for (const cid of contentIds) {
+      const s = await getStreamText(cid);
+      if (s) pageStr += extractFromContentStream(s, fontMap) + '\n';
+    }
+    if (pageStr.trim()) pagesText.push(pageStr.trim());
+  }
+  return pagesText.join('\n--- PAGE ---\n');
+}
+
+async function extractPdfText(arrayBuffer) {
+  const viaPdfJs = await extractPdfTextWithPdfJs(arrayBuffer);
+  if (viaPdfJs && viaPdfJs.replace(/\s+/g, '').length > 15) return viaPdfJs;
+  return await extractPdfTextOffline(arrayBuffer);
+}
+
+/* ============================================================================
+ * DOCX Reader (Extracts paragraphs + embedded images)
+ * ============================================================================ */
+async function extractDocxContent(arrayBuffer) {
+  const zip = await readZip(arrayBuffer);
+  const docEntry = zip['word/document.xml'];
+  if (!docEntry) throw new Error('DOCX 缺少 word/document.xml');
+  const xmlStr = await docEntry.asText();
+  const parser = new DOMParser();
+  const xmlDoc = parser.parseFromString(xmlStr, 'application/xml');
+  const nsW = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+
+  const paragraphs = [];
+  const pNodes = xmlDoc.getElementsByTagNameNS(nsW, 'p');
+  for (const p of pNodes) {
+    const tNodes = p.getElementsByTagNameNS(nsW, 't');
+    let line = '';
+    for (const t of tNodes) line += t.textContent || '';
+    const hasDrawing = p.getElementsByTagNameNS(nsW, 'drawing').length > 0;
+    const pStyleEl = p.getElementsByTagNameNS(nsW, 'pStyle')[0];
+    const jcEl = p.getElementsByTagNameNS(nsW, 'jc')[0];
+    const numIdEl = p.getElementsByTagNameNS(nsW, 'numId')[0];
+    paragraphs.push({
+      text: line,
+      hasDrawing,
+      pStyle: pStyleEl ? pStyleEl.getAttribute('w:val') : '',
+      jc: jcEl ? jcEl.getAttribute('w:val') : '',
+      numId: numIdEl ? numIdEl.getAttribute('w:val') : ''
+    });
+  }
+
+  // Extract embedded media images (skip huge templates > 20MB media if just regular doc)
+  const images = [];
+  const mediaNames = Object.keys(zip).filter(k => /^word\/media\/.+\.(png|jpe?g|gif|webp)$/i.test(k));
+  for (const mName of mediaNames.slice(0, 12)) {
+    const u8 = await zip[mName].asUint8Array();
+    const ext = mName.split('.').pop().toLowerCase();
+    const mime = ext === 'png' ? 'image/png' : (ext === 'gif' ? 'image/gif' : 'image/jpeg');
+    const dataUrl = `data:${mime};base64,${uint8ToBase64(u8)}`;
+    const dims = await getImageDimensions(dataUrl);
+    images.push({ id: uid('img'), name: mName.split('/').pop(), dataUrl, mime, width: dims.width, height: dims.height, caption: '', enabled: true });
+  }
+
+  return {
+    paragraphs,
+    text: paragraphs.map(p => p.text).filter(t => t.trim()).join('\n'),
+    images
+  };
+}
+
+/* ============================================================================
+ * Smart Taipei VGH Document Parser -> Chronicle Event Object
+ * ============================================================================ */
+function cleanInlineSpaces(s) {
+  return String(s || '')
+    .replace(/\u3000/g, ' ')
+    .replace(/[ \t]+/g, ' ')
+    .replace(/([\u4e00-\u9fff])\s+([\u4e00-\u9fff])/g, '$1$2')
+    .trim();
+}
+
+function cleanOfficialDocLine(line) {
+  return String(line || '')
+    // 移除公文裝訂線與長串省略點
+    .replace(/[…⋯]{2,}/g, '')
+    .replace(/\.{5,}/g, '')
+    // 移除黏在欄位名稱前的左側裝訂字「裝」「訂」「線」
+    .replace(/^[裝訂線\s]+(?=(?:發文|發文字號|速別|密等|附件|開會|主持|聯絡|承辦|出席|列席|副本|正本|備註|主旨|說明|受文|檔\s*號|保存年限|總頁數))/, '')
+    .trim();
+}
+
+function stripContactNoise(s) {
+  return String(s || '')
+    .replace(/[裝訂線]?\s*(?:聯絡人(?:及電話)?|承辦人(?:及電話)?|聯絡方式|聯絡電話|院內分機|聯絡分機)\s*[：:][^\n。]*$/g, '')
+    .replace(/[裝訂線]?\s*(?:聯絡人(?:及電話)?|承辦人(?:及電話)?|聯絡方式|聯絡電話|院內分機|聯絡分機)\s*[：:][^\n。]*/g, '')
+    .replace(/(?:0\d-|\(0\d\))?\d{4}-?\d{4}\s*(?:#|分機|轉)\s*\d+/g, '')
+    .replace(/[…⋯]{2,}/g, '')
+    .replace(/\.{5,}/g, '')
+    .trim();
+}
+
+function isContactOrNoiseLine(line) {
+  const s = cleanOfficialDocLine(line);
+  if (!s) return true;
+  if (/^[裝訂線…⋯·\.\-\s]+$/.test(s)) return true;
+  if (/^(?:聯絡人(?:及電話)?|承辦人(?:及電話)?|聯絡方式|聯絡電話|院內分機|分機|電話|TEL)\s*[：:]/i.test(s)) return true;
+  if (/(?:聯絡人及電話|承辦人及電話)\s*[：:]/.test(s)) return true;
+  return false;
+}
+
+function normalizeTimeDisplay(period, hourStr, minStr) {
+  const h = parseInt(hourStr, 10);
+  const m = parseInt(minStr || '0', 10);
+  let p = period || '';
+  if (!p) {
+    if (h >= 18) p = '晚上';
+    else if (h === 12) p = '中午';
+    else if (h > 12) p = '下午';
+    else p = '上午';
+  }
+  const displayH = (p === '下午' || p === '晚上') && h > 12 ? (h - 12) : h;
+  return m > 0 ? `${p}${displayH}時${m}分` : `${p}${displayH}時`;
+}
+
+function normalizeHostName(hostRaw, fullText) {
+  let host = cleanInlineSpaces(stripContactNoise(hostRaw)).replace(/[（(].*?[)）]/g, '').trim();
+  if (!host) return '';
+  // If host is short title without given name (e.g. '洪主任秘書'), try approval page or known leaders
+  for (const ldr of KNOWN_LEADERS) {
+    if (host === ldr.key) {
+      // Also confirm via fullText if possible, otherwise use known full title+name
+      return ldr.full;
+    }
+  }
+  // Check if fullText has stamp like "主任秘書 洪志成"
+  const mTitle = host.match(/^([\u4e00-\u9fff])(院長|副院長|主任秘書)$/);
+  if (mTitle && fullText) {
+    const surname = mTitle[1];
+    const title = mTitle[2];
+    const stampRe = new RegExp(surname + '([\\u4e00-\\u9fff]{2})');
+    const sm = fullText.match(stampRe);
+    if (sm) return `${surname}${title}${sm[1]}`;
+  }
+  return host;
+}
+
+function inferUnitFromText(text, filename) {
+  // 1. Check 發文字號: 北總X字第...
+  const docNumMatch = text.match(/北總([\u4e00-\u9fff]{1,2})字第/);
+  if (docNumMatch && VGH_UNIT_MAP[docNumMatch[1]]) {
+    return VGH_UNIT_MAP[docNumMatch[1]];
+  }
+  // 2. Check 主講人：臺北榮總XX部
+  const spkMatch = text.match(/主講人[：:]\s*(?:臺北榮總|本院)?([\u4e00-\u9fff]{2,12}(?:部|室|中心|科|委員會))/);
+  if (spkMatch) return spkMatch[1];
+  // 3. Check filename
+  const fnMatch = filename.match(/([\u4e00-\u9fff]{2,10}(?:部|室|中心|科))/);
+  if (fnMatch) return fnMatch[1];
+  return '';
+}
+
+function extractDateFromFilename(filename, defaultYear) {
+  // e.g. 1014復健醫學部記者會.docx, 1016(五)..., 1151015...
+  const mFull = filename.match(/(1\d{2})[\.\-_]?(\d{2})[\.\-_]?(\d{2})/);
+  if (mFull) {
+    const y = parseInt(mFull[1], 10), m = parseInt(mFull[2], 10), d = parseInt(mFull[3], 10);
+    if (m >= 1 && m <= 12 && d >= 1 && d <= 31) return { rocYear: y, month: m, day: d };
+  }
+  const m4 = filename.match(/^(\d{2})(\d{2})(?!\d)/);
+  if (m4) {
+    const m = parseInt(m4[1], 10), d = parseInt(m4[2], 10);
+    if (m >= 1 && m <= 12 && d >= 1 && d <= 31) return { rocYear: defaultYear, month: m, day: d };
+  }
+  const mSlash = filename.match(/(\d{1,2})[\/月\.](\d{1,2})/);
+  if (mSlash) {
+    const m = parseInt(mSlash[1], 10), d = parseInt(mSlash[2], 10);
+    if (m >= 1 && m <= 12 && d >= 1 && d <= 31) return { rocYear: defaultYear, month: m, day: d };
+  }
+  return null;
+}
+
+function wrapTitleQuotes(title) {
+  const t = title.trim();
+  if (!t) return '';
+  if (t.startsWith('「') && t.endsWith('」')) return t;
+  if (t.startsWith('「')) return t; // e.g. 「心血管中心大樓」第23次追蹤會議
+  // Convert nested 「...」 to 『...』 to match 9月範本中文標點慣例
+  const inner = t.replace(/「/g, '『').replace(/」/g, '』');
+  return `「${inner}」`;
+}
+
+function parseMeetingNotice(rawText, filename, defaultYear) {
+  const lines = rawText.split(/\r?\n/).map(l => cleanOfficialDocLine(l)).filter(Boolean);
+  const full = lines.join('\n');
+
+  // Extract multi-line fields reliably (stopping before any other field or contact/binding line)
+  function grabField(label, stopLabels) {
+    const idx = lines.findIndex(l => l.startsWith(label));
+    if (idx < 0) return '';
+    let val = lines[idx].slice(label.length).replace(/^[：:\s]+/, '');
+    for (let i = idx + 1; i < Math.min(lines.length, idx + 4); i++) {
+      const next = lines[i];
+      if (isContactOrNoiseLine(next)) break;
+      if (stopLabels.some(s => next.startsWith(s) || next.includes(s + '：') || next.includes(s + ':'))) break;
+      if (/^[裝訂線\s]*(檔\s*號|保存年限|總頁數|受文者|發文|速別|密等|附件|出席|列席|副本|正本|備註|聯絡|承辦|---)/.test(next)) break;
+      if (/(?:2871-?2121|#\d{4,}|分機\s*\d{3,})/.test(next)) break;
+      val += next;
+    }
+    return cleanInlineSpaces(stripContactNoise(val));
+  }
+
+  const stops = ['開會事由', '開會時間', '開會地點', '主持人', '聯絡人', '承辦人', '出席者', '列席者', '副本', '備註'];
+  let subject = grabField('開會事由', stops).replace(/委員會委員會/g, '委員會');
+  const timeRaw = grabField('開會時間', stops);
+  const location = grabField('開會地點', stops).replace(/\s+/g, '');
+  const hostRaw = grabField('主持人', stops);
+  const host = normalizeHostName(hostRaw, full);
+  const unit = inferUnitFromText(full, filename);
+
+  // Parse meeting date & time
+  let rocYear = defaultYear, month = null, day = null, timeStr = '';
+  const dtMatch = timeRaw.match(/(?:(\d{3})\s*年\s*)?(\d{1,2})\s*月\s*(\d{1,2})\s*日(?:[^\d上午下午中午晚上]*)(上午|下午|中午|晚上)?\s*(\d{1,2})\s*[時點:：]\s*(\d{1,2})?/);
+  if (dtMatch) {
+    if (dtMatch[1]) rocYear = parseInt(dtMatch[1], 10);
+    month = parseInt(dtMatch[2], 10);
+    day = parseInt(dtMatch[3], 10);
+    timeStr = normalizeTimeDisplay(dtMatch[4], dtMatch[5], dtMatch[6]);
+  } else {
+    const fnDate = extractDateFromFilename(filename, defaultYear);
+    if (fnDate) { rocYear = fnDate.rocYear; month = fnDate.month; day = fnDate.day; }
+  }
+
+  // Decide whether to prefix unit (in 9月 template, major院層級/工務室 notices often omit unit; 人事室/護理部/補給室/品質管理中心/總務室 often prefix unit)
+  const shouldPrefixUnit = unit && !['工務室'].includes(unit) && !subject.startsWith(unit);
+  const prefix = shouldPrefixUnit ? unit : '';
+  const quotedTitle = wrapTitleQuotes(subject);
+  const locPart = location ? `於${location}` : '';
+  const hostPart = host ? `，由${host}主持` : '';
+  const text = `${prefix}${timeStr}${locPart}召開${quotedTitle}${hostPart}。(會議)`;
+
+  return {
+    type: 'meeting',
+    rocYear, month, day, timeStr,
+    category: '會議',
+    unit, title: subject, location, host,
+    text
+  };
+}
+
+function parsePressRelease(rawText, filename, defaultYear) {
+  const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  const full = lines.join('\n');
+
+  let rocYear = defaultYear, month = null, day = null;
+  // Look for 115.10.14 or 115年10月14日
+  const d1 = full.match(/(\d{3})\s*[\.年\/-]\s*(\d{1,2})\s*[\.月\/-]\s*(\d{1,2})/);
+  if (d1) {
+    rocYear = parseInt(d1[1], 10);
+    month = parseInt(d1[2], 10);
+    day = parseInt(d1[3], 10);
+  } else {
+    const fnDate = extractDateFromFilename(filename, defaultYear);
+    if (fnDate) { rocYear = fnDate.rocYear; month = fnDate.month; day = fnDate.day; }
+  }
+
+  // Find headline lines (after 新聞稿 line, before 主講人 or long body paragraph)
+  let startIdx = lines.findIndex(l => /新聞稿/.test(l));
+  startIdx = startIdx >= 0 ? startIdx + 1 : 0;
+  const titleLines = [];
+  let speakerLine = '';
+  let bodyStartIdx = startIdx;
+
+  for (let i = startIdx; i < Math.min(lines.length, startIdx + 6); i++) {
+    const l = lines[i];
+    if (/^主講人[：:]/.test(l)) {
+      speakerLine = l.replace(/^主講人[：:]\s*/, '').trim();
+      bodyStartIdx = i + 1;
+      break;
+    }
+    if (l.length > 55) {
+      bodyStartIdx = i;
+      break;
+    }
+    titleLines.push(l);
+    bodyStartIdx = i + 1;
+  }
+
+  const title = cleanInlineSpaces(titleLines.join(' '));
+  const unit = inferUnitFromText(full, filename);
+  let speaker = speakerLine.replace(/^(?:臺北榮總|臺北榮民總醫院|本院)/, '');
+  if (unit && speaker.startsWith(unit)) speaker = speaker.slice(unit.length).trim();
+
+  // First substantial body paragraph as summary
+  const bodyParas = lines.slice(bodyStartIdx).filter(l => l.length > 40 && !l.startsWith('■'));
+  const lead = bodyParas[0] || lines.slice(bodyStartIdx, bodyStartIdx + 2).join('');
+
+  const unitPrefix = unit || '本院';
+  const spkPart = speaker ? `由${speaker}主講，` : '';
+  const text = `${unitPrefix}召開「${title}」記者會，${spkPart}${lead}`;
+
+  return {
+    type: 'press',
+    rocYear, month, day, timeStr: '上午10時',
+    category: '活動',
+    unit: unitPrefix, title, location: '', host: speaker,
+    text
+  };
+}
+
+function parseEmailOrMovie(msgObj, filename, defaultYear) {
+  const combined = `${filename}\n${msgObj.subject || ''}\n${msgObj.body || ''}`;
+  let rocYear = defaultYear, month = null, day = null, timeStr = '';
+
+  // Try date in subject/body: 10/16(五) or 115年10月16日
+  const mFull = combined.match(/(\d{3})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/);
+  if (mFull) {
+    rocYear = parseInt(mFull[1], 10);
+    month = parseInt(mFull[2], 10);
+    day = parseInt(mFull[3], 10);
+  } else {
+    const mShort = (msgObj.subject + '\n' + msgObj.body).match(/(?<!\d)(\d{1,2})[\/月](\d{1,2})(?:日)?\s*[\(（][一二三四五六日][\)）]/);
+    if (mShort) {
+      month = parseInt(mShort[1], 10);
+      day = parseInt(mShort[2], 10);
+    } else {
+      const fnDate = extractDateFromFilename(filename, defaultYear);
+      if (fnDate) { rocYear = fnDate.rocYear; month = fnDate.month; day = fnDate.day; }
+    }
+  }
+
+  // Time
+  const tm = combined.match(/(上午|中午|下午|晚上)\s*(\d{1,2})\s*(?:[時點:：]\s*(\d{1,2})?)?/);
+  if (tm) timeStr = normalizeTimeDisplay(tm[1], tm[2], tm[3]);
+
+  // Special Pattern: 員工消費合作社 電影欣賞 (matches 9月11日範本!)
+  if (/電影/.test(combined) && (/合作社/.test(combined) || /介壽堂/.test(combined))) {
+    const movieMatch = combined.match(/[《「『]([^》」』]+)[》」』]/);
+    const movieTitle = movieMatch ? movieMatch[1].trim() : (msgObj.subject || filename);
+    const loc = /介壽堂/.test(combined) ? '介壽堂' : '本院';
+    const t = timeStr || '晚上7時';
+    const text = `${t}本院員工消費合作社於${loc}免費播映電影「${movieTitle}」，提供員工員眷欣賞。(活動)`;
+    return {
+      type: 'movie',
+      rocYear, month, day, timeStr: t,
+      category: '活動',
+      unit: '員工消費合作社', title: movieTitle, location: loc, host: '',
+      text
+    };
+  }
+
+  // Generic email event
+  const cleanSubj = stripContactNoise((msgObj.subject || filename.replace(/\.[^.]+$/, '')).replace(/^(?:FW|RE|轉寄|回覆)[：:]\s*/i, '').trim());
+  const bodyFirst = (msgObj.body || '').split(/\r?\n/)
+    .map(s => cleanOfficialDocLine(s))
+    .filter(s => s.length > 6 && !/^各位/.test(s) && !isContactOrNoiseLine(s) && !/敬啟\s*$/.test(s))
+    .map(s => stripContactNoise(s))
+    .filter(Boolean)
+    .slice(0, 2).join(' ');
+  const isMeeting = /會議|開會/.test(cleanSubj);
+  const cat = isMeeting ? '會議' : (/規定|函|要點|休診/.test(cleanSubj) ? '規定' : '活動');
+  const text = `${timeStr ? timeStr : ''}${cleanSubj}${bodyFirst && !bodyFirst.includes(cleanSubj) ? '，' + bodyFirst : ''}。(${cat})`;
+
+  return {
+    type: 'email',
+    rocYear, month, day, timeStr,
+    category: cat,
+    unit: msgObj.sender || '', title: cleanSubj, location: '', host: '',
+    text
+  };
+}
+
+function parseRegulationOrAppointment(rawText, filename, defaultYear) {
+  const full = rawText.replace(/\r\n/g, '\n');
+  let rocYear = defaultYear, month = null, day = null;
+  const effMatch = full.match(/自\s*(?:(\d{3})\s*年\s*)?(\d{1,2})\s*月\s*(\d{1,2})\s*日\s*生效/);
+  const issueMatch = full.match(/發文日期[：:]\s*(?:中華民國)?\s*(\d{3})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/);
+  if (effMatch) {
+    if (effMatch[1]) rocYear = parseInt(effMatch[1], 10);
+    month = parseInt(effMatch[2], 10);
+    day = parseInt(effMatch[3], 10);
+  } else if (issueMatch) {
+    rocYear = parseInt(issueMatch[1], 10);
+    month = parseInt(issueMatch[2], 10);
+    day = parseInt(issueMatch[3], 10);
+  } else {
+    const fnDate = extractDateFromFilename(filename, defaultYear);
+    if (fnDate) { rocYear = fnDate.rocYear; month = fnDate.month; day = fnDate.day; }
+  }
+
+  const issueStr = issueMatch ? `${issueMatch[1]}年${issueMatch[2]}月${issueMatch[3]}日` : '';
+  const docNoMatch = full.match(/北總[\u4e00-\u9fff]+字第[\d-]+號(?:令|函)?/);
+  const docNo = docNoMatch ? docNoMatch[0] : '';
+  const subjMatch = full.match(/主旨[：:]\s*([\s\S]{5,240}?)(?:\n(?:說明|正本|副本|檔號|聯絡人|承辦人)|$)/);
+  const subj = subjMatch ? cleanInlineSpaces(stripContactNoise(subjMatch[1].replace(/\n/g, ''))) : filename.replace(/\.[^.]+$/, '');
+  const isAppt = /派兼|調任|調陞|免兼|號令/.test(full);
+  const cat = isAppt ? '任免' : '規定';
+  const verb = isAppt ? (docNo.endsWith('令') || docNo.endsWith('函') ? '' : '函') : (docNo.endsWith('函') ? '發各單位' : '函發各單位');
+  const text = `本院${issueStr}${docNo}${verb}，${subj.replace(/。$/, '')}。(${cat})`;
+
+  return {
+    type: isAppt ? 'appointment' : 'regulation',
+    rocYear, month, day, timeStr: '',
+    category: cat,
+    unit: inferUnitFromText(full, filename), title: subj, location: '', host: '',
+    text
+  };
+}
+
+function parseGenericDocument(rawText, filename, defaultYear) {
+  const full = rawText || '';
+  if (/開會通知單|開會事由[：:]/.test(full)) {
+    return parseMeetingNotice(full, filename, defaultYear);
+  }
+  if (/臺北榮總新聞稿|新聞稿|記者會/.test(full.slice(0, 260)) || /記者會|新聞稿/.test(filename)) {
+    return parsePressRelease(full, filename, defaultYear);
+  }
+  if (/北總[\u4e00-\u9fff]+字第\d+號/.test(full) && (/派兼|調任|調陞|要點|休診|閉庫|主旨[：:]/.test(full))) {
+    return parseRegulationOrAppointment(full, filename, defaultYear);
+  }
+  // Fallback
+  const fnDate = extractDateFromFilename(filename, defaultYear);
+  let rocYear = fnDate ? fnDate.rocYear : defaultYear;
+  let month = fnDate ? fnDate.month : null;
+  let day = fnDate ? fnDate.day : null;
+  if (!month) {
+    const dm = full.match(/(\d{3})\s*[\.年\/]\s*(\d{1,2})\s*[\.月\/]\s*(\d{1,2})/);
+    if (dm) { rocYear = parseInt(dm[1], 10); month = parseInt(dm[2], 10); day = parseInt(dm[3], 10); }
+  }
+  const firstLines = full.split(/\r?\n/)
+    .map(s => cleanOfficialDocLine(s))
+    .filter(s => s.length > 4 && !isContactOrNoiseLine(s))
+    .map(s => stripContactNoise(s))
+    .filter(Boolean)
+    .slice(0, 3).join(' ');
+  const baseTitle = filename.replace(/\.[^.]+$/, '');
+  return {
+    type: 'other',
+    rocYear, month, day, timeStr: '',
+    category: '其他',
+    unit: inferUnitFromText(full, filename),
+    title: baseTitle, location: '', host: '',
+    text: `${firstLines || baseTitle}。(其他)`
+  };
+}
+
+/* ============================================================================
+ * File Ingestion Pipeline
+ * ============================================================================ */
+async function processFilesList(files, folderNameHint = '') {
+  if (!files || !files.length) return;
+
+  // Auto-detect target month from folder name (e.g. "10月", "115年10月") if present
+  if (folderNameHint) {
+    const ym = folderNameHint.match(/(\d{3})\s*年\s*(\d{1,2})\s*月/);
+    const mOnly = folderNameHint.match(/(?<!\d)(\d{1,2})\s*月/);
+    if (ym) {
+      STATE.rocYear = parseInt(ym[1], 10);
+      STATE.targetMonth = parseInt(ym[2], 10);
+      syncPeriodInputs();
+    } else if (mOnly) {
+      const mm = parseInt(mOnly[1], 10);
+      if (mm >= 1 && mm <= 12) {
+        STATE.targetMonth = mm;
+        syncPeriodInputs();
+      }
+    }
+  }
+
+  const imageFiles = [];
+  const docFiles = [];
+
+  for (const f of files) {
+    const ext = (f.name.split('.').pop() || '').toLowerCase();
+    if (['jpg', 'jpeg', 'png', 'webp', 'gif'].includes(ext)) imageFiles.push(f);
+    else if (['pdf', 'docx', 'msg', 'txt', 'eml'].includes(ext)) docFiles.push(f);
+  }
+
+  let parsedCount = 0;
+  let skippedCount = 0;
+  const detectedMonths = {};
+
+  for (const file of docFiles) {
+    const ext = file.name.split('.').pop().toLowerCase();
+    const sfId = uid('sf');
+
+    // Auto-skip existing 大事記 template files
+    if (STATE.skipTemplate && /大事記/.test(file.name) && ext === 'docx') {
+      STATE.sourceFiles.push({
+        id: sfId, name: file.name, ext, size: file.size,
+        status: 'skipped', reason: '大事記範本檔（自動略過）',
+        rawText: '', detectedYear: null, detectedMonth: null, detectedDay: null, eventId: null, images: []
+      });
+      skippedCount++;
+      continue;
+    }
+
+    try {
+      const buf = await file.arrayBuffer();
+      let rawText = '';
+      let parsed = null;
+      let extractedImages = [];
+
+      if (ext === 'pdf') {
+        rawText = await extractPdfText(buf);
+        parsed = parseGenericDocument(rawText, file.name, STATE.rocYear);
+      } else if (ext === 'docx') {
+        const res = await extractDocxContent(buf);
+        rawText = res.text;
+        extractedImages = res.images;
+        parsed = parseGenericDocument(rawText, file.name, STATE.rocYear);
+      } else if (ext === 'msg') {
+        const msg = parseMsgFile(buf);
+        rawText = `主旨：${msg.subject}\n寄件者：${msg.sender}\n\n${msg.body}`;
+        parsed = parseEmailOrMovie(msg, file.name, STATE.rocYear);
+        for (const att of msg.attachments) {
+          const isImg = (att.mime && att.mime.startsWith('image/')) ||
+            /\.(jpe?g|png|gif|webp)$/i.test(att.filename || '') ||
+            (att.data[0] === 0xFF && att.data[1] === 0xD8) ||
+            (att.data[0] === 0x89 && att.data[1] === 0x50);
+          if (isImg) {
+            const mime = (att.data[0] === 0x89 && att.data[1] === 0x50) ? 'image/png' : 'image/jpeg';
+            const dataUrl = `data:${mime};base64,${uint8ToBase64(att.data)}`;
+            const dims = await getImageDimensions(dataUrl);
+            // Movie poster/inline msg images default unchecked so user can opt-in cleanly
+            extractedImages.push({
+              id: uid('img'), name: att.filename || 'mail_image.jpg',
+              dataUrl, mime, width: dims.width, height: dims.height,
+              caption: parsed.title || '', enabled: parsed.type !== 'movie'
+            });
+          }
+        }
+      } else if (ext === 'txt' || ext === 'eml') {
+        rawText = new TextDecoder('utf-8').decode(new Uint8Array(buf));
+        if (ext === 'eml') {
+          const subjM = rawText.match(/^Subject:\s*(.+)$/im);
+          parsed = parseEmailOrMovie({ subject: subjM ? subjM[1] : file.name, sender: '', body: rawText }, file.name, STATE.rocYear);
+        } else {
+          parsed = parseGenericDocument(rawText, file.name, STATE.rocYear);
+        }
+      }
+
+      if (parsed && parsed.month) {
+        const key = `${parsed.rocYear || STATE.rocYear}-${parsed.month}`;
+        detectedMonths[key] = (detectedMonths[key] || 0) + 1;
+      }
+
+      const evId = uid('ev');
+      const isSameMonth = !parsed.month || parsed.month === STATE.targetMonth;
+      const ev = {
+        id: evId,
+        sourceFileId: sfId,
+        sourceName: file.name,
+        rocYear: parsed.rocYear || STATE.rocYear,
+        month: parsed.month || STATE.targetMonth,
+        day: parsed.day || 1,
+        timeStr: parsed.timeStr || '',
+        category: parsed.category || '其他',
+        unit: parsed.unit || '',
+        title: parsed.title || '',
+        location: parsed.location || '',
+        host: parsed.host || '',
+        text: parsed.text || '',
+        subItems: [],
+        images: extractedImages,
+        photoLayout: extractedImages.length >= 2 ? 'pair' : 'single',
+        included: STATE.sameMonthOnly ? isSameMonth : true,
+        parsedMeta: parsed
+      };
+
+      STATE.events.push(ev);
+      STATE.sourceFiles.push({
+        id: sfId, name: file.name, ext, size: file.size,
+        status: isSameMonth ? 'ok' : 'outmonth',
+        reason: isSameMonth ? '已解析' : `偵測為 ${parsed.month} 月（非目標月）`,
+        rawText,
+        detectedYear: parsed.rocYear, detectedMonth: parsed.month, detectedDay: parsed.day,
+        eventId: evId, images: extractedImages
+      });
+      parsedCount++;
+    } catch (err) {
+      console.error('Parse failed:', file.name, err);
+      STATE.sourceFiles.push({
+        id: sfId, name: file.name, ext, size: file.size,
+        status: 'error', reason: '解析失敗：' + (err.message || err),
+        rawText: '', detectedYear: null, detectedMonth: null, detectedDay: null, eventId: null, images: []
+      });
+    }
+  }
+
+  // Process standalone image files (auto-attach by date prefix MMDD if matching an event!)
+  let attachedImgCount = 0;
+  for (const imgFile of imageFiles) {
+    try {
+      const buf = await imgFile.arrayBuffer();
+      const u8 = new Uint8Array(buf);
+      const ext = imgFile.name.split('.').pop().toLowerCase();
+      const mime = ext === 'png' ? 'image/png' : 'image/jpeg';
+      const dataUrl = `data:${mime};base64,${uint8ToBase64(u8)}`;
+      const dims = await getImageDimensions(dataUrl);
+      const fnDate = extractDateFromFilename(imgFile.name, STATE.rocYear);
+      const captionBase = imgFile.name.replace(/\.[^.]+$/, '').replace(/^\d{4}[\s_\-]*/, '');
+      const imgObj = {
+        id: uid('img'), name: imgFile.name, dataUrl, mime,
+        width: dims.width, height: dims.height, caption: captionBase, enabled: true
+      };
+
+      let matchedEv = null;
+      if (fnDate) {
+        matchedEv = STATE.events.find(e => e.month === fnDate.month && e.day === fnDate.day);
+      }
+      if (matchedEv) {
+        matchedEv.images.push(imgObj);
+        attachedImgCount++;
+        STATE.sourceFiles.push({
+          id: uid('sf'), name: imgFile.name, ext, size: imgFile.size,
+          status: 'ok', reason: `已自動配對至 ${fnDate.month}/${fnDate.day} 紀事`,
+          rawText: '', detectedYear: fnDate.rocYear, detectedMonth: fnDate.month, detectedDay: fnDate.day,
+          eventId: matchedEv.id, images: [imgObj]
+        });
+      } else {
+        STATE.unmatchedImages.push(imgObj);
+        STATE.sourceFiles.push({
+          id: uid('sf'), name: imgFile.name, ext, size: imgFile.size,
+          status: 'ok', reason: '圖片已載入（可附掛至任意紀事）',
+          rawText: '', detectedYear: null, detectedMonth: null, detectedDay: null,
+          eventId: null, images: [imgObj]
+        });
+      }
+    } catch (e) { console.warn('Image load failed:', imgFile.name, e); }
+  }
+
+  // If no folder hint, auto-adopt the dominant month found across newly loaded files
+  if (!folderNameHint && Object.keys(detectedMonths).length > 0 && STATE.events.length === parsedCount) {
+    const top = Object.entries(detectedMonths).sort((a, b) => b[1] - a[1])[0][0].split('-');
+    STATE.rocYear = parseInt(top[0], 10);
+    STATE.targetMonth = parseInt(top[1], 10);
+    syncPeriodInputs();
+    reapplyMonthFilter();
+  }
+
+  // Sort newly loaded events chronologically by date & time (user can still manually reorder via ↑/↓)
+  STATE.events.sort((a, b) => {
+    if (a.rocYear !== b.rocYear) return a.rocYear - b.rocYear;
+    if (a.month !== b.month) return a.month - b.month;
+    if (a.day !== b.day) return a.day - b.day;
+    return formatTimeOrder(a.timeStr) - formatTimeOrder(b.timeStr);
+  });
+
+  saveLocalAutoDraft();
+  renderAll();
+  toast(`已解析 ${parsedCount} 份文件${attachedImgCount ? `、自動配對 ${attachedImgCount} 張照片` : ''}${skippedCount ? `（略過 ${skippedCount} 份範本）` : ''}`, 'success');
+}
+
+/* ============================================================================
+ * Import Existing 大事記 .docx into Editor
+ * ============================================================================ */
+async function importExistingChronicleDocx(file) {
+  try {
+    const buf = await file.arrayBuffer();
+    const { paragraphs } = await extractDocxContent(buf);
+    let curMonth = STATE.targetMonth;
+    let curDay = 1;
+    let imported = 0;
+
+    for (const p of paragraphs) {
+      const t = p.text.trim();
+      if (!t) continue;
+      // Title: 臺北榮民總醫院115年9月份大事記
+      const titleM = t.match(/臺北榮民總醫院\s*(\d{3})\s*年\s*(\d{1,2})\s*月份大事記/);
+      if (titleM) {
+        STATE.rocYear = parseInt(titleM[1], 10);
+        STATE.targetMonth = parseInt(titleM[2], 10);
+        curMonth = STATE.targetMonth;
+        syncPeriodInputs();
+        continue;
+      }
+      // Date heading: 9月1日(星期二)
+      const dateM = t.match(/^(\d{1,2})\s*月\s*(\d{1,2})\s*日\s*[\(（]星期[一二三四五六日][\)）]$/);
+      if (dateM) {
+        curMonth = parseInt(dateM[1], 10);
+        curDay = parseInt(dateM[2], 10);
+        continue;
+      }
+      // Event paragraph (pStyle === 'a3' and numId present, or substantial body)
+      if (p.numId || (p.pStyle === 'a3' && p.jc === 'both' && t.length > 12)) {
+        const catM = t.match(/[\(（](會議|活動|規定|任免|其他)[\)）]\s*$/);
+        const cat = catM ? catM[1] : '無標籤';
+        STATE.events.push({
+          id: uid('ev'),
+          sourceFileId: null,
+          sourceName: file.name,
+          rocYear: STATE.rocYear,
+          month: curMonth,
+          day: curDay,
+          timeStr: '',
+          category: cat,
+          unit: '', title: '', location: '', host: '',
+          text: t,
+          subItems: [],
+          images: [],
+          photoLayout: 'single',
+          included: true,
+          parsedMeta: null
+        });
+        imported++;
+      }
+    }
+    saveLocalAutoDraft();
+    renderAll();
+    toast(`已匯入「${file.name}」共 ${imported} 則紀事`, 'success');
+  } catch (e) {
+    toast('匯入大事記失敗：' + e.message, 'error');
+  }
+}
+
+/* ============================================================================
+ * OOXML .DOCX Generator (Exact Fidelity to 臺北榮民總醫院115年9月份大事記.docx)
+ * ============================================================================ */
+function buildDocxBlob() {
+  const includedEvents = getSortedGroupedEvents(true);
+  if (!includedEvents.length) {
+    throw new Error('沒有任何納入匯出的紀事項目');
+  }
+
+  const mediaFiles = []; // { relId, filename, mime, bytes }
+  let nextRelId = 10;
+  let nextDocPrId = 100;
+
+  // Collect all numbering definitions (1 per date group for restarting at 一、, plus sub-item numIds)
+  const numDefs = [];
+  let nextNumId = 10;
+
+  // Build document.xml body paragraphs
+  const bodyParts = [];
+
+  // 1. Title Paragraph: 臺北榮民總醫院{year}年{month}月份大事記 (標楷體 Bold 18pt center)
+  const docTitleText = `臺北榮民總醫院${STATE.rocYear}年${STATE.targetMonth}月份大事記`;
+  bodyParts.push(
+    `<w:p>` +
+      `<w:pPr>` +
+        `<w:widowControl/>` +
+        `<w:spacing w:before="100" w:beforeAutospacing="1" w:after="181" w:line="0" w:lineRule="atLeast"/>` +
+        `<w:jc w:val="center"/>` +
+        `<w:rPr><w:rFonts w:ascii="標楷體" w:eastAsia="標楷體" w:hAnsi="標楷體"/><w:b/><w:bCs/><w:noProof/><w:sz w:val="36"/><w:szCs w:val="36"/></w:rPr>` +
+      `</w:pPr>` +
+      `<w:r>` +
+        `<w:rPr><w:rFonts w:ascii="標楷體" w:eastAsia="標楷體" w:hAnsi="標楷體" w:hint="eastAsia"/><w:b/><w:bCs/><w:noProof/><w:sz w:val="36"/><w:szCs w:val="36"/></w:rPr>` +
+        `<w:t>${escapeXml(docTitleText)}</w:t>` +
+      `</w:r>` +
+    `</w:p>`
+  );
+
+  function buildImageDrawingXml(img, targetMaxW, targetMaxH) {
+    const ext = img.mime === 'image/png' ? 'png' : 'jpeg';
+    const b64 = img.dataUrl.split(',')[1];
+    const bytes = base64ToUint8(b64);
+    const relId = `rId${nextRelId++}`;
+    const filename = `image${mediaFiles.length + 1}.${ext}`;
+    mediaFiles.push({ relId, filename, ext, bytes });
+
+    const origW = img.width || 800;
+    const origH = img.height || 600;
+    const ratio = origH / origW;
+    let cx = targetMaxW;
+    let cy = Math.round(cx * ratio);
+    if (cy > targetMaxH) {
+      cy = targetMaxH;
+      cx = Math.round(cy / ratio);
+    }
+    const docPrId = nextDocPrId++;
+
+    return (
+      `<w:r>` +
+        `<w:rPr><w:rFonts w:ascii="標楷體" w:eastAsia="標楷體" w:hAnsi="標楷體"/><w:noProof/><w:sz w:val="36"/><w:szCs w:val="36"/></w:rPr>` +
+        `<w:drawing>` +
+          `<wp:inline distT="0" distB="0" distL="0" distR="0">` +
+            `<wp:extent cx="${cx}" cy="${cy}"/>` +
+            `<wp:effectExtent l="0" t="0" r="0" b="0"/>` +
+            `<wp:docPr id="${docPrId}" name="圖片 ${docPrId}"/>` +
+            `<wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" noChangeAspect="1"/></wp:cNvGraphicFramePr>` +
+            `<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">` +
+              `<a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">` +
+                `<pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">` +
+                  `<pic:nvPicPr><pic:cNvPr id="${docPrId}" name="${filename}"/><pic:cNvPicPr><a:picLocks noChangeAspect="1" noChangeArrowheads="1"/></pic:cNvPicPr></pic:nvPicPr>` +
+                  `<pic:blipFill><a:blip r:embed="${relId}"/><a:srcRect/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>` +
+                  `<pic:spPr bwMode="auto"><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></pic:spPr>` +
+                `</pic:pic>` +
+              `</a:graphicData>` +
+            `</a:graphic>` +
+          `</wp:inline>` +
+        `</w:drawing>` +
+      `</w:r>`
+    );
+  }
+
+  function buildCaptionXml(captionText) {
+    return (
+      `<w:p>` +
+        `<w:pPr>` +
+          `<w:pStyle w:val="a3"/>` +
+          `<w:ind w:leftChars="0" w:left="993"/>` +
+          `<w:jc w:val="center"/>` +
+          `<w:rPr><w:rFonts w:ascii="Times New Roman" w:eastAsia="標楷體" w:hAnsi="Times New Roman" w:cs="Calibri"/><w:sz w:val="24"/><w:szCs w:val="24"/></w:rPr>` +
+        `</w:pPr>` +
+        `<w:r>` +
+          `<w:rPr><w:rFonts w:ascii="Times New Roman" w:eastAsia="標楷體" w:hAnsi="Times New Roman" w:cs="Calibri" w:hint="eastAsia"/><w:sz w:val="24"/><w:szCs w:val="24"/></w:rPr>` +
+          `<w:t>${escapeXml(captionText)}</w:t>` +
+        `</w:r>` +
+      `</w:p>`
+    );
+  }
+
+  // 2. Date Groups + Event Items
+  for (const group of includedEvents) {
+    const wk = getWeekdayZh(group.rocYear, group.month, group.day);
+    const dateHeading = `${group.month}月${group.day}日(星期${wk})`;
+
+    // Date Heading Paragraph (標楷體 18pt center ind left=566)
+    bodyParts.push(
+      `<w:p>` +
+        `<w:pPr>` +
+          `<w:widowControl/>` +
+          `<w:spacing w:before="100" w:beforeAutospacing="1" w:after="181" w:line="0" w:lineRule="atLeast"/>` +
+          `<w:ind w:left="566"/>` +
+          `<w:jc w:val="center"/>` +
+          `<w:rPr><w:rFonts w:ascii="標楷體" w:eastAsia="標楷體" w:hAnsi="標楷體"/><w:noProof/><w:sz w:val="36"/><w:szCs w:val="36"/></w:rPr>` +
+        `</w:pPr>` +
+        `<w:r>` +
+          `<w:rPr><w:rFonts w:ascii="標楷體" w:eastAsia="標楷體" w:hAnsi="標楷體" w:hint="eastAsia"/><w:noProof/><w:sz w:val="36"/><w:szCs w:val="36"/></w:rPr>` +
+          `<w:t>${escapeXml(dateHeading)}</w:t>` +
+        `</w:r>` +
+      `</w:p>`
+    );
+
+    // Allocate a fresh numId restarting at 一、 for this date
+    const dayNumId = nextNumId++;
+    numDefs.push({ numId: dayNumId, abstractNumId: 0 });
+
+    for (const ev of group.items) {
+      // Main Event Item Paragraph (標楷體 18pt justified, taiwaneseCountingThousand 一、)
+      const fullText = ensureCategoryTag(ev.text.trim(), ev.category);
+      bodyParts.push(
+        `<w:p>` +
+          `<w:pPr>` +
+            `<w:pStyle w:val="a3"/>` +
+            `<w:widowControl/>` +
+            `<w:numPr><w:ilvl w:val="0"/><w:numId w:val="${dayNumId}"/></w:numPr>` +
+            `<w:spacing w:before="100" w:beforeAutospacing="1" w:line="0" w:lineRule="atLeast"/>` +
+            `<w:ind w:leftChars="0"/>` +
+            `<w:jc w:val="both"/>` +
+            `<w:rPr><w:rFonts w:ascii="標楷體" w:eastAsia="標楷體" w:hAnsi="標楷體"/><w:noProof/><w:sz w:val="36"/><w:szCs w:val="36"/></w:rPr>` +
+          `</w:pPr>` +
+          `<w:r>` +
+            `<w:rPr><w:rFonts w:ascii="標楷體" w:eastAsia="標楷體" w:hAnsi="標楷體" w:hint="eastAsia"/><w:noProof/><w:sz w:val="36"/><w:szCs w:val="36"/></w:rPr>` +
+            `<w:t xml:space="preserve">${escapeXml(fullText)}</w:t>` +
+          `</w:r>` +
+        `</w:p>`
+      );
+
+      // Optional Sub-items: (一), (二)...
+      const validSubs = (ev.subItems || []).map(s => s.trim()).filter(Boolean);
+      if (validSubs.length > 0) {
+        const subNumId = nextNumId++;
+        numDefs.push({ numId: subNumId, abstractNumId: 1 });
+        for (const subText of validSubs) {
+          bodyParts.push(
+            `<w:p>` +
+              `<w:pPr>` +
+                `<w:pStyle w:val="a3"/>` +
+                `<w:widowControl/>` +
+                `<w:numPr><w:ilvl w:val="0"/><w:numId w:val="${subNumId}"/></w:numPr>` +
+                `<w:spacing w:line="0" w:lineRule="atLeast"/>` +
+                `<w:ind w:leftChars="0" w:hanging="748"/>` +
+                `<w:jc w:val="both"/>` +
+                `<w:rPr><w:rFonts w:ascii="標楷體" w:eastAsia="標楷體" w:hAnsi="標楷體"/><w:noProof/><w:sz w:val="36"/><w:szCs w:val="36"/></w:rPr>` +
+              `</w:pPr>` +
+              `<w:r>` +
+                `<w:rPr><w:rFonts w:ascii="標楷體" w:eastAsia="標楷體" w:hAnsi="標楷體" w:hint="eastAsia"/><w:noProof/><w:sz w:val="36"/><w:szCs w:val="36"/></w:rPr>` +
+                `<w:t xml:space="preserve">${escapeXml(subText)}</w:t>` +
+              `</w:r>` +
+            `</w:p>`
+          );
+        }
+      }
+
+      // Optional Images & Captions
+      const activeImgs = (ev.images || []).filter(i => i.enabled);
+      if (activeImgs.length > 0) {
+        if (ev.photoLayout === 'pair' && activeImgs.length >= 2) {
+          for (let i = 0; i < activeImgs.length; i += 2) {
+            const pair = activeImgs.slice(i, i + 2);
+            const runs = pair.map(im => buildImageDrawingXml(im, 2450000, 2200000)).join(
+              `<w:r><w:t xml:space="preserve"> </w:t></w:r>`
+            );
+            bodyParts.push(
+              `<w:p>` +
+                `<w:pPr><w:pStyle w:val="a3"/><w:widowControl/><w:spacing w:before="100" w:beforeAutospacing="1" w:line="0" w:lineRule="atLeast"/><w:ind w:leftChars="0" w:left="1100"/><w:jc w:val="center"/></w:pPr>` +
+                runs +
+              `</w:p>`
+            );
+            const cap = pair.map(p => (p.caption || '').trim()).filter(Boolean).join('　');
+            if (cap) bodyParts.push(buildCaptionXml(cap));
+          }
+        } else {
+          for (const im of activeImgs) {
+            bodyParts.push(
+              `<w:p>` +
+                `<w:pPr><w:pStyle w:val="a3"/><w:widowControl/><w:spacing w:before="100" w:beforeAutospacing="1" w:line="0" w:lineRule="atLeast"/><w:ind w:leftChars="0" w:left="1200"/><w:jc w:val="center"/></w:pPr>` +
+                buildImageDrawingXml(im, 4680000, 3500000) +
+              `</w:p>`
+            );
+            if (im.caption && im.caption.trim()) {
+              bodyParts.push(buildCaptionXml(im.caption.trim()));
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // 3. Exact sectPr from 115年9月份大事記 template (A4, margins, footer page number)
+  const sectPrXml =
+    `<w:sectPr>` +
+      `<w:footerReference w:type="default" r:id="rId3"/>` +
+      `<w:pgSz w:w="11906" w:h="16838"/>` +
+      `<w:pgMar w:top="1440" w:right="1841" w:bottom="1440" w:left="1134" w:header="851" w:footer="992" w:gutter="0"/>` +
+      `<w:cols w:space="425"/>` +
+      `<w:docGrid w:type="lines" w:linePitch="360"/>` +
+    `</w:sectPr>`;
+
+  const documentXml =
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+    `<w:document xmlns:wpc="http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas" ` +
+      `xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" ` +
+      `xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" ` +
+      `xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" ` +
+      `xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" ` +
+      `xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">` +
+      `<w:body>${bodyParts.join('')}${sectPrXml}</w:body>` +
+    `</w:document>`;
+
+  const stylesXml =
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+    `<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">` +
+      `<w:docDefaults>` +
+        `<w:rPrDefault><w:rPr><w:rFonts w:ascii="標楷體" w:eastAsia="標楷體" w:hAnsi="標楷體" w:cs="Times New Roman"/><w:kern w:val="2"/><w:sz w:val="24"/><w:szCs w:val="22"/><w:lang w:val="en-US" w:eastAsia="zh-TW"/></w:rPr></w:rPrDefault>` +
+        `<w:pPrDefault/>` +
+      `</w:docDefaults>` +
+      `<w:style w:type="paragraph" w:default="1" w:styleId="a"><w:name w:val="Normal"/><w:qFormat/><w:pPr><w:widowControl w:val="0"/></w:pPr><w:rPr><w:rFonts w:ascii="Calibri" w:eastAsia="新細明體" w:hAnsi="Calibri" w:cs="Times New Roman"/></w:rPr></w:style>` +
+      `<w:style w:type="paragraph" w:styleId="a3"><w:name w:val="List Paragraph"/><w:basedOn w:val="a"/><w:uiPriority w:val="34"/><w:qFormat/><w:pPr><w:ind w:leftChars="200" w:left="480"/></w:pPr></w:style>` +
+      `<w:style w:type="paragraph" w:styleId="a6"><w:name w:val="footer"/><w:basedOn w:val="a"/><w:uiPriority w:val="99"/><w:pPr><w:tabs><w:tab w:val="center" w:pos="4153"/><w:tab w:val="right" w:pos="8306"/></w:tabs><w:snapToGrid w:val="0"/></w:pPr><w:rPr><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr></w:style>` +
+    `</w:styles>`;
+
+  const numXmlEntries = numDefs.map(nd =>
+    `<w:num w:numId="${nd.numId}"><w:abstractNumId w:val="${nd.abstractNumId}"/><w:lvlOverride w:ilvl="0"><w:startOverride w:val="1"/></w:lvlOverride></w:num>`
+  ).join('');
+
+  const numberingXml =
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+    `<w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">` +
+      `<w:abstractNum w:abstractNumId="0">` +
+        `<w:multiLevelType w:val="hybridMultilevel"/>` +
+        `<w:lvl w:ilvl="0">` +
+          `<w:start w:val="1"/>` +
+          `<w:numFmt w:val="taiwaneseCountingThousand"/>` +
+          `<w:lvlText w:val="%1、"/>` +
+          `<w:lvlJc w:val="left"/>` +
+          `<w:pPr><w:ind w:left="1290" w:hanging="734"/></w:pPr>` +
+          `<w:rPr><w:rFonts w:ascii="標楷體" w:eastAsia="標楷體" w:hAnsi="標楷體"/><w:sz w:val="36"/><w:szCs w:val="36"/></w:rPr>` +
+        `</w:lvl>` +
+      `</w:abstractNum>` +
+      `<w:abstractNum w:abstractNumId="1">` +
+        `<w:multiLevelType w:val="hybridMultilevel"/>` +
+        `<w:lvl w:ilvl="0">` +
+          `<w:start w:val="1"/>` +
+          `<w:numFmt w:val="taiwaneseCountingThousand"/>` +
+          `<w:lvlText w:val="(%1)"/>` +
+          `<w:lvlJc w:val="left"/>` +
+          `<w:pPr><w:ind w:left="1961" w:hanging="747"/></w:pPr>` +
+          `<w:rPr><w:rFonts w:ascii="標楷體" w:eastAsia="標楷體" w:hAnsi="標楷體"/><w:sz w:val="36"/><w:szCs w:val="36"/></w:rPr>` +
+        `</w:lvl>` +
+      `</w:abstractNum>` +
+      numXmlEntries +
+    `</w:numbering>`;
+
+  const footer1Xml =
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+    `<w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">` +
+      `<w:p>` +
+        `<w:pPr><w:pStyle w:val="a6"/><w:jc w:val="center"/></w:pPr>` +
+        `<w:r><w:fldChar w:fldCharType="begin"/></w:r>` +
+        `<w:r><w:instrText xml:space="preserve"> PAGE \\* MERGEFORMAT </w:instrText></w:r>` +
+        `<w:r><w:fldChar w:fldCharType="separate"/></w:r>` +
+        `<w:r><w:t>1</w:t></w:r>` +
+        `<w:r><w:fldChar w:fldCharType="end"/></w:r>` +
+      `</w:p>` +
+    `</w:ftr>`;
+
+  const mediaRels = mediaFiles.map(m =>
+    `<Relationship Id="${m.relId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${m.filename}"/>`
+  ).join('');
+
+  const docRelsXml =
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+    `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
+      `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>` +
+      `<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/>` +
+      `<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>` +
+      mediaRels +
+    `</Relationships>`;
+
+  const rootRelsXml =
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+    `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
+      `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>` +
+    `</Relationships>`;
+
+  const contentTypesXml =
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+    `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">` +
+      `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>` +
+      `<Default Extension="xml" ContentType="application/xml"/>` +
+      `<Default Extension="png" ContentType="image/png"/>` +
+      `<Default Extension="jpeg" ContentType="image/jpeg"/>` +
+      `<Default Extension="jpg" ContentType="image/jpeg"/>` +
+      `<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>` +
+      `<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>` +
+      `<Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>` +
+      `<Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>` +
+    `</Types>`;
+
+  const zipEntries = [
+    { name: '[Content_Types].xml', data: contentTypesXml },
+    { name: '_rels/.rels', data: rootRelsXml },
+    { name: 'word/document.xml', data: documentXml },
+    { name: 'word/_rels/document.xml.rels', data: docRelsXml },
+    { name: 'word/styles.xml', data: stylesXml },
+    { name: 'word/numbering.xml', data: numberingXml },
+    { name: 'word/footer1.xml', data: footer1Xml },
+    ...mediaFiles.map(m => ({ name: `word/media/${m.filename}`, data: m.bytes }))
+  ];
+
+  return createZip(zipEntries);
+}
+
+/* ============================================================================
+ * Helpers for Category Tag & Grouping
+ * ============================================================================ */
+function ensureCategoryTag(text, category) {
+  const stripped = text.replace(/\s*[\(（](會議|活動|規定|任免|其他)[\)）]\s*$/, '');
+  if (!category || category === '無標籤') return stripped;
+  return `${stripped}(${category})`;
+}
+
+function getSortedGroupedEvents(onlyIncluded = false) {
+  const q = STATE.searchQuery.trim().toLowerCase();
+  const list = STATE.events.filter(ev => {
+    if (onlyIncluded && !ev.included) return false;
+    if (!onlyIncluded) {
+      if (STATE.activeCategory !== 'ALL' && ev.category !== STATE.activeCategory) return false;
+      if (q && !(ev.text.toLowerCase().includes(q) || (ev.sourceName || '').toLowerCase().includes(q) || (ev.unit || '').toLowerCase().includes(q))) {
+        return false;
+      }
+    }
+    return true;
+  });
+
+  // Sort by year, month, day, then manual order or time
+  const groupsMap = new Map();
+  for (const ev of list) {
+    const key = `${String(ev.rocYear).padStart(3, '0')}-${String(ev.month).padStart(2, '0')}-${String(ev.day).padStart(2, '0')}`;
+    if (!groupsMap.has(key)) {
+      groupsMap.set(key, { key, rocYear: ev.rocYear, month: ev.month, day: ev.day, items: [] });
+    }
+    groupsMap.get(key).items.push(ev);
+  }
+  const groups = [...groupsMap.values()].sort((a, b) => a.key.localeCompare(b.key));
+  return groups;
+}
+
+function reapplyMonthFilter() {
+  for (const sf of STATE.sourceFiles) {
+    if (sf.status === 'skipped' || sf.status === 'error' || !sf.eventId) continue;
+    const ev = STATE.events.find(e => e.id === sf.eventId);
+    if (!ev) continue;
+    const isSame = !sf.detectedMonth || sf.detectedMonth === STATE.targetMonth;
+    sf.status = isSame ? 'ok' : 'outmonth';
+    sf.reason = isSame ? '已解析' : `偵測為 ${sf.detectedMonth} 月（非目標月）`;
+    if (STATE.sameMonthOnly) ev.included = isSame;
+  }
+}
+
+/* ============================================================================
+ * Rendering
+ * ============================================================================ */
+function syncPeriodInputs() {
+  document.getElementById('rocYear').value = STATE.rocYear;
+  document.getElementById('targetMonth').value = STATE.targetMonth;
+  document.getElementById('lblFilterMonth').textContent = `${STATE.targetMonth}月`;
+}
+
+function renderAll() {
+  syncPeriodInputs();
+  renderFileList();
+  renderEditor();
+  renderPreview();
+}
+
+function renderFileList() {
+  const el = document.getElementById('fileList');
+  document.getElementById('fileCountBadge').textContent = `(${STATE.sourceFiles.length})`;
+  if (!STATE.sourceFiles.length) {
+    el.innerHTML = `<div style="padding:18px 8px;text-align:center;color:var(--text-muted);font-size:12.5px;">尚未載入資料目錄或檔案</div>`;
+    return;
+  }
+  el.innerHTML = STATE.sourceFiles.map(sf => {
+    const extCls = sf.ext === 'pdf' ? 'tag-pdf' : (sf.ext === 'docx' ? 'tag-docx' : (sf.ext === 'msg' ? 'tag-msg' : (['jpg','jpeg','png','webp'].includes(sf.ext) ? 'tag-img' : 'tag-other')));
+    const statusCls = sf.status === 'ok' ? 'tag-ok' : (sf.status === 'outmonth' ? 'tag-outmonth' : 'tag-skip');
+    const dateBadge = (sf.detectedMonth && sf.detectedDay) ? `${sf.detectedMonth}/${sf.detectedDay}` : '';
+    return `
+      <div class="file-item ${sf.status === 'skipped' ? 'skipped' : ''} ${STATE.selectedFileId === sf.id ? 'active' : ''}" data-sfid="${sf.id}">
+        <div class="file-name">${escapeHtml(sf.name)}</div>
+        <div class="file-meta">
+          <div style="display:flex;gap:4px;align-items:center;">
+            <span class="tag ${extCls}">${sf.ext.toUpperCase()}</span>
+            ${dateBadge ? `<span class="tag tag-other">${dateBadge}</span>` : ''}
+            <span class="tag ${statusCls}">${escapeHtml(sf.reason)}</span>
+          </div>
+          ${sf.rawText ? `<button class="btn btn-outline btn-sm" style="padding:1px 6px;font-size:11px;" data-viewraw="${sf.id}">原文</button>` : ''}
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function renderEditor() {
+  const container = document.getElementById('editorScroll');
+  const groups = getSortedGroupedEvents(false);
+
+  if (!STATE.events.length) {
+    container.innerHTML = `
+      <div class="empty-state">
+        <div style="font-size:38px;">📋</div>
+        <h2>開始編製「臺北榮民總醫院${STATE.rocYear}年${STATE.targetMonth}月份大事記」</h2>
+        <p>選擇存放當月紀事來源的資料夾（開會通知單 PDF、新聞稿 DOCX、合作社或單位通知 MSG、活動照片），系統將依 115年9月份大事記範本自動抽取日期、時間、地點、主持人與摘要。</p>
+        <div class="empty-steps">
+          <strong>快速使用步驟：</strong>
+          <ol>
+            <li>點選上方 <strong>「📂 選擇資料目錄」</strong> 或直接將整個月份資料夾拖曳至左側區域。</li>
+            <li>系統自動篩選同月檔案、跳過既有大事記範本，並依日期與北榮公文句型自動產生紀事草稿。</li>
+            <li>在中央編輯區微調文字、順序或附加活動照片與圖說，右側同步預覽標楷體 18pt 排版。</li>
+            <li>點選 <strong>「⬇ 匯出大事記 .docx」</strong>，立即產出可直接於 Word 呈核的官方格式文件！</li>
+          </ol>
+        </div>
+        <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+          <button class="btn btn-primary" onclick="document.getElementById('dirInput').click()">📂 選擇月份資料目錄</button>
+          <button class="btn btn-outline" onclick="addManualEvent()">＋ 手動新增一則紀事</button>
+        </div>
+      </div>`;
+    return;
+  }
+
+  if (!groups.length) {
+    container.innerHTML = `<div class="empty-state"><p style="margin:0;">目前篩選條件下無符合的紀事項目。</p></div>`;
+    return;
+  }
+
+  container.innerHTML = groups.map(group => {
+    const wk = getWeekdayZh(group.rocYear, group.month, group.day);
+    let includedSeq = 0;
+    const cardsHtml = group.items.map((ev, idx) => {
+      if (ev.included) includedSeq++;
+      const seqLabel = ev.included ? `${getChineseNum(includedSeq)}、` : '略過';
+      const subItemsHtml = (ev.subItems || []).map((st, si) => `
+        <div class="sub-item-row">
+          <span class="sub-item-badge">(${getChineseNum(si + 1)})</span>
+          <input class="sub-item-input" type="text" value="${escapeHtml(st)}" data-ev="${ev.id}" data-subidx="${si}" placeholder="輸入子項目內容…" />
+          <button class="btn btn-danger-ghost btn-sm" data-delsub="${ev.id}" data-subidx="${si}">✕</button>
+        </div>`).join('');
+
+      const photosHtml = (ev.images || []).length ? `
+        <div class="sub-section">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <span style="font-size:12px;font-weight:700;color:var(--primary);">📷 附圖管理（${ev.images.filter(i=>i.enabled).length}/${ev.images.length} 張啟用）</span>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <select class="event-input-inline" data-photolayout="${ev.id}" title="圖片排版方式">
+                <option value="single" ${ev.photoLayout === 'single' ? 'selected' : ''}>單張置中排版</option>
+                <option value="pair" ${ev.photoLayout === 'pair' ? 'selected' : ''}>兩張並排排版</option>
+              </select>
+              <button class="btn btn-outline btn-sm" data-addphoto="${ev.id}">＋ 加入照片</button>
+            </div>
+          </div>
+          <div class="photos-grid">
+            ${ev.images.map(im => `
+              <div class="photo-card ${im.enabled ? '' : 'photo-off'}">
+                <div class="photo-thumb-wrap"><img src="${im.dataUrl}" alt="" /></div>
+                <input class="photo-caption-input" type="text" value="${escapeHtml(im.caption || '')}" data-imgcap="${ev.id}" data-imgid="${im.id}" placeholder="輸入圖說（12pt 置中）…" />
+                <div class="photo-card-footer">
+                  <label class="checkbox-row" style="font-size:11.5px;">
+                    <input type="checkbox" ${im.enabled ? 'checked' : ''} data-imgtoggle="${ev.id}" data-imgid="${im.id}" />
+                    <span>納入匯出</span>
+                  </label>
+                  <button class="btn btn-danger-ghost btn-sm" style="padding:1px 5px;" data-imgdel="${ev.id}" data-imgid="${im.id}">移除</button>
+                </div>
+              </div>`).join('')}
+          </div>
+        </div>` : '';
+
+      return `
+        <article class="event-card ${ev.included ? '' : 'excluded'} ${STATE.selectedFileId && ev.sourceFileId === STATE.selectedFileId ? 'highlight' : ''}" id="card_${ev.id}">
+          <div class="event-head">
+            <div class="event-head-left">
+              <span class="event-num">${seqLabel}</span>
+              <label class="checkbox-row" style="font-size:12px;">
+                <input type="checkbox" ${ev.included ? 'checked' : ''} data-toggleinc="${ev.id}" />
+                <span>納入</span>
+              </label>
+              <input class="event-input-inline" style="width:52px;text-align:center;" type="number" min="1" max="12" value="${ev.month}" data-evmonth="${ev.id}" title="月份" />
+              <span style="font-size:12px;">月</span>
+              <input class="event-input-inline" style="width:52px;text-align:center;" type="number" min="1" max="31" value="${ev.day}" data-evday="${ev.id}" title="日期" />
+              <span style="font-size:12px;">日</span>
+              <select class="event-input-inline" data-evcat="${ev.id}" title="類別標籤">
+                ${['會議','活動','規定','任免','其他','無標籤'].map(c => `<option value="${c}" ${ev.category === c ? 'selected' : ''}>${c === '無標籤' ? '無標籤' : `(${c})`}</option>`).join('')}
+              </select>
+              ${ev.sourceName ? `<span class="event-source-chip" data-viewraw="${ev.sourceFileId || ''}" title="點擊檢視來源檔：${escapeHtml(ev.sourceName)}">📎 ${escapeHtml(ev.sourceName)}</span>` : ''}
+            </div>
+            <div class="event-actions">
+              <button class="btn btn-outline btn-sm" data-moveup="${ev.id}" ${idx === 0 ? 'disabled' : ''} title="上移">↑</button>
+              <button class="btn btn-outline btn-sm" data-movedown="${ev.id}" ${idx === group.items.length - 1 ? 'disabled' : ''} title="下移">↓</button>
+              <button class="btn btn-outline btn-sm" data-addsub="${ev.id}" title="新增 (一)(二) 子項目">＋子項</button>
+              <button class="btn btn-outline btn-sm" data-addphoto="${ev.id}" title="附加照片">📷</button>
+              <button class="btn btn-danger-ghost btn-sm" data-delev="${ev.id}" title="刪除此則紀事">🗑</button>
+            </div>
+          </div>
+
+          <textarea class="event-textarea" data-evtext="${ev.id}" rows="3">${escapeHtml(ev.text)}</textarea>
+
+          ${subItemsHtml ? `<div class="sub-section">${subItemsHtml}</div>` : ''}
+          ${photosHtml}
+        </article>`;
+    }).join('');
+
+    return `
+      <section class="date-group">
+        <div class="date-group-header">
+          <div class="date-group-title">${group.month}月${group.day}日(星期${wk})</div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span class="date-group-count">共 ${group.items.filter(i=>i.included).length} 則納入</span>
+            <button class="btn btn-outline btn-sm" data-addondate="${group.month}-${group.day}">＋ 本日新增</button>
+          </div>
+        </div>
+        ${cardsHtml}
+      </section>`;
+  }).join('');
+}
+
+function renderPreview() {
+  const preview = document.getElementById('a4Preview');
+  const stats = document.getElementById('previewStats');
+  const groups = getSortedGroupedEvents(true);
+
+  let totalEvents = 0;
+  let totalImgs = 0;
+  const catCounts = {};
+  for (const g of groups) {
+    totalEvents += g.items.length;
+    for (const ev of g.items) {
+      totalImgs += (ev.images || []).filter(i => i.enabled).length;
+      catCounts[ev.category] = (catCounts[ev.category] || 0) + 1;
+    }
+  }
+  const catSummary = Object.entries(catCounts).map(([k, v]) => `${k}:${v}`).join(' ');
+  stats.firstElementChild.textContent = `${groups.length} 個日期｜${totalEvents} 則紀事｜${totalImgs} 張照片${catSummary ? '（' + catSummary + '）' : ''}`;
+
+  let html = `<div class="doc-title">臺北榮民總醫院${STATE.rocYear}年${STATE.targetMonth}月份大事記</div>`;
+  if (!groups.length) {
+    html += `<div style="text-align:center;color:#94a3b8;margin-top:60px;font-family:var(--ui-font);font-size:12.5px;">匯入來源檔案或新增紀事後，此處將即時顯示標楷體 18pt 官方排版效果</div>`;
+  } else {
+    for (const g of groups) {
+      const wk = getWeekdayZh(g.rocYear, g.month, g.day);
+      html += `<div class="doc-date">${g.month}月${g.day}日(星期${wk})</div>`;
+      g.items.forEach((ev, idx) => {
+        const displayText = ensureCategoryTag(ev.text.trim(), ev.category);
+        html += `
+          <div class="doc-item" data-jumpev="${ev.id}">
+            <div class="doc-item-num">${getChineseNum(idx + 1)}、</div>
+            <div class="doc-item-body">${escapeHtml(displayText)}</div>
+          </div>`;
+        (ev.subItems || []).filter(s => s.trim()).forEach((sub, si) => {
+          html += `
+            <div class="doc-sub-item">
+              <div class="doc-sub-num">(${getChineseNum(si + 1)})</div>
+              <div class="doc-item-body">${escapeHtml(sub)}</div>
+            </div>`;
+        });
+        const imgs = (ev.images || []).filter(i => i.enabled);
+        if (imgs.length) {
+          if (ev.photoLayout === 'pair' && imgs.length >= 2) {
+            for (let i = 0; i < imgs.length; i += 2) {
+              const pair = imgs.slice(i, i + 2);
+              html += `<div class="doc-photo-pair">${pair.map(im => `<img src="${im.dataUrl}" alt="" />`).join('')}</div>`;
+              const cap = pair.map(p => (p.caption || '').trim()).filter(Boolean).join('　');
+              if (cap) html += `<div class="doc-caption">${escapeHtml(cap)}</div>`;
+            }
+          } else {
+            for (const im of imgs) {
+              html += `<div class="doc-photo-single"><img src="${im.dataUrl}" alt="" /></div>`;
+              if (im.caption && im.caption.trim()) html += `<div class="doc-caption">${escapeHtml(im.caption.trim())}</div>`;
+            }
+          }
+        }
+      });
+    }
+  }
+  html += `<div class="doc-footer">— 頁尾自動頁碼（Word 開啟時動態計算） —</div>`;
+  preview.innerHTML = html;
+}
+
+/* ============================================================================
+ * Actions & Interactions
+ * ============================================================================ */
+function addManualEvent(month = STATE.targetMonth, day = 1) {
+  const ev = {
+    id: uid('ev'),
+    sourceFileId: null,
+    sourceName: '手動新增',
+    rocYear: STATE.rocYear,
+    month, day,
+    timeStr: '',
+    category: '活動',
+    unit: '', title: '', location: '', host: '',
+    text: `上午10時於中正樓四樓行政第1會議室召開「」會議，由主持。(活動)`,
+    subItems: [],
+    images: [],
+    photoLayout: 'single',
+    included: true,
+    parsedMeta: null
+  };
+  STATE.events.push(ev);
+  saveLocalAutoDraft();
+  renderAll();
+  const card = document.getElementById('card_' + ev.id);
+  if (card) {
+    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const ta = card.querySelector('textarea');
+    if (ta) ta.focus();
+  }
+}
+
+function moveEventWithinDate(evId, dir) {
+  const ev = STATE.events.find(e => e.id === evId);
+  if (!ev) return;
+  const sameDateIndices = [];
+  STATE.events.forEach((e, i) => {
+    if (e.rocYear === ev.rocYear && e.month === ev.month && e.day === ev.day) sameDateIndices.push(i);
+  });
+  const posInGroup = sameDateIndices.findIndex(i => STATE.events[i].id === evId);
+  const swapPos = posInGroup + dir;
+  if (swapPos < 0 || swapPos >= sameDateIndices.length) return;
+  const idxA = sameDateIndices[posInGroup];
+  const idxB = sameDateIndices[swapPos];
+  const tmp = STATE.events[idxA];
+  STATE.events[idxA] = STATE.events[idxB];
+  STATE.events[idxB] = tmp;
+  saveLocalAutoDraft();
+  renderAll();
+}
+
+function openRawModal(sfId) {
+  const sf = STATE.sourceFiles.find(s => s.id === sfId);
+  if (!sf) return;
+  document.getElementById('rawModalTitle').textContent = `原始解析文字：${sf.name}`;
+  document.getElementById('rawModalMeta').textContent = `格式：${sf.ext.toUpperCase()}｜偵測日期：${sf.detectedYear || STATE.rocYear}年${sf.detectedMonth || '?'}月${sf.detectedDay || '?'}日｜狀態：${sf.reason}`;
+  document.getElementById('rawModalContent').textContent = sf.rawText || '(無擷取文字)';
+  document.getElementById('rawModal').classList.add('open');
+}
+
+function saveLocalAutoDraft() {
+  try {
+    // Save lightweight text draft (omit large base64 images to avoid 5MB localStorage limit)
+    const light = {
+      rocYear: STATE.rocYear,
+      targetMonth: STATE.targetMonth,
+      events: STATE.events.map(e => ({ ...e, images: [] }))
+    };
+    localStorage.setItem('vghtpe_chronicle_draft_v1', JSON.stringify(light));
+  } catch {}
+}
+
+function exportJsonDraft() {
+  const payload = {
+    version: 1,
+    savedAt: new Date().toISOString(),
+    rocYear: STATE.rocYear,
+    targetMonth: STATE.targetMonth,
+    events: STATE.events
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `臺北榮民總醫院${STATE.rocYear}年${STATE.targetMonth}月份大事記_草稿.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  toast('已下載 JSON 草稿備份', 'success');
+}
+
+async function importJsonDraft(file) {
+  try {
+    const text = await file.text();
+    const data = JSON.parse(text);
+    if (!Array.isArray(data.events)) throw new Error('格式不正確');
+    STATE.rocYear = data.rocYear || STATE.rocYear;
+    STATE.targetMonth = data.targetMonth || STATE.targetMonth;
+    STATE.events = data.events;
+    renderAll();
+    toast(`已還原 ${STATE.events.length} 則紀事草稿`, 'success');
+  } catch (e) {
+    toast('載入 JSON 草稿失敗：' + e.message, 'error');
+  }
+}
+
+/* ============================================================================
+ * Drag & Drop Directory Traversal Support
+ * ============================================================================ */
+async function collectDroppedFiles(dataTransfer) {
+  const files = [];
+  let folderHint = '';
+  const items = dataTransfer.items;
+  if (items && items.length && items[0].webkitGetAsEntry) {
+    async function traverse(entry) {
+      if (entry.isFile) {
+        await new Promise(res => entry.file(f => { files.push(f); res(); }, () => res()));
+      } else if (entry.isDirectory) {
+        if (!folderHint) folderHint = entry.name;
+        const reader = entry.createReader();
+        await new Promise(res => {
+          const readBatch = () => {
+            reader.readEntries(async entries => {
+              if (!entries.length) { res(); return; }
+              for (const child of entries) await traverse(child);
+              readBatch();
+            }, () => res());
+          };
+          readBatch();
+        });
+      }
+    }
+    const entries = [];
+    for (const item of items) {
+      const en = item.webkitGetAsEntry();
+      if (en) entries.push(en);
+    }
+    for (const en of entries) await traverse(en);
+  } else if (dataTransfer.files) {
+    for (const f of dataTransfer.files) files.push(f);
+  }
+  return { files, folderHint };
+}
+
+/* ============================================================================
+ * Event Listeners Initialization
+ * ============================================================================ */
+document.addEventListener('DOMContentLoaded', () => {
+  // Check pdf.js availability indicator
+  setTimeout(() => {
+    const b = document.getElementById('pdfEngineBadge');
+    if (window.pdfjsLib) b.textContent = 'PDF雙引擎(pdf.js+離線)';
+    else b.textContent = '內建離線PDF引擎就緒';
+  }, 1500);
+
+  // Top bar buttons
+  document.getElementById('btnSelectDir').addEventListener('click', () => document.getElementById('dirInput').click());
+  document.getElementById('btnAddFiles').addEventListener('click', () => document.getElementById('filesInput').click());
+  document.getElementById('btnImportDocx').addEventListener('click', () => document.getElementById('docxImportInput').click());
+  document.getElementById('btnAddManual').addEventListener('click', () => addManualEvent());
+
+  document.getElementById('btnTogglePreview').addEventListener('click', () => {
+    document.getElementById('workspace').classList.toggle('hide-preview');
+  });
+
+  document.getElementById('btnDraftMenu').addEventListener('click', () => {
+    document.getElementById('draftModal').classList.add('open');
+  });
+  document.getElementById('btnCloseDraftModal').addEventListener('click', () => {
+    document.getElementById('draftModal').classList.remove('open');
+  });
+  document.getElementById('btnExportJson').addEventListener('click', () => {
+    exportJsonDraft();
+    document.getElementById('draftModal').classList.remove('open');
+  });
+  document.getElementById('btnImportJson').addEventListener('click', () => {
+    document.getElementById('jsonImportInput').click();
+  });
+
+  document.getElementById('btnCloseRawModal').addEventListener('click', () => {
+    document.getElementById('rawModal').classList.remove('open');
+  });
+  document.getElementById('rawModal').addEventListener('click', (e) => {
+    if (e.target.id === 'rawModal') e.target.classList.remove('open');
+  });
+  document.getElementById('draftModal').addEventListener('click', (e) => {
+    if (e.target.id === 'draftModal') e.target.classList.remove('open');
+  });
+
+  // Year & Month inputs
+  document.getElementById('rocYear').addEventListener('change', (e) => {
+    STATE.rocYear = parseInt(e.target.value, 10) || 115;
+    STATE.events.forEach(ev => { ev.rocYear = STATE.rocYear; });
+    saveLocalAutoDraft();
+    renderAll();
+  });
+  document.getElementById('targetMonth').addEventListener('change', (e) => {
+    STATE.targetMonth = parseInt(e.target.value, 10) || 10;
+    reapplyMonthFilter();
+    saveLocalAutoDraft();
+    renderAll();
+  });
+  document.getElementById('chkSameMonthOnly').addEventListener('change', (e) => {
+    STATE.sameMonthOnly = e.target.checked;
+    reapplyMonthFilter();
+    renderAll();
+  });
+  document.getElementById('chkSkipTemplate').addEventListener('change', (e) => {
+    STATE.skipTemplate = e.target.checked;
+  });
+
+  // File Inputs
+  document.getElementById('dirInput').addEventListener('change', async (e) => {
+    const files = Array.from(e.target.files || []);
+    let folderHint = '';
+    if (files.length && files[0].webkitRelativePath) {
+      folderHint = files[0].webkitRelativePath.split('/')[0];
+    }
+    await processFilesList(files, folderHint);
+    e.target.value = '';
+  });
+  document.getElementById('filesInput').addEventListener('change', async (e) => {
+    await processFilesList(Array.from(e.target.files || []), '');
+    e.target.value = '';
+  });
+  document.getElementById('docxImportInput').addEventListener('change', async (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (f) await importExistingChronicleDocx(f);
+    e.target.value = '';
+  });
+  document.getElementById('jsonImportInput').addEventListener('change', async (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (f) await importJsonDraft(f);
+    document.getElementById('draftModal').classList.remove('open');
+    e.target.value = '';
+  });
+  document.getElementById('eventPhotoInput').addEventListener('change', async (e) => {
+    const ev = STATE.events.find(x => x.id === STATE.photoTargetEventId);
+    if (!ev) return;
+    for (const f of Array.from(e.target.files || [])) {
+      const u8 = new Uint8Array(await f.arrayBuffer());
+      const ext = f.name.split('.').pop().toLowerCase();
+      const mime = ext === 'png' ? 'image/png' : 'image/jpeg';
+      const dataUrl = `data:${mime};base64,${uint8ToBase64(u8)}`;
+      const dims = await getImageDimensions(dataUrl);
+      ev.images.push({
+        id: uid('img'), name: f.name, dataUrl, mime,
+        width: dims.width, height: dims.height,
+        caption: f.name.replace(/\.[^.]+$/, ''), enabled: true
+      });
+    }
+    e.target.value = '';
+    renderAll();
+    toast('已加入活動照片', 'success');
+  });
+
+  // Drop zone
+  const dz = document.getElementById('dropZone');
+  dz.addEventListener('click', () => document.getElementById('dirInput').click());
+  dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('dragover'); });
+  dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+  dz.addEventListener('drop', async (e) => {
+    e.preventDefault();
+    dz.classList.remove('dragover');
+    const { files, folderHint } = await collectDroppedFiles(e.dataTransfer);
+    await processFilesList(files, folderHint);
+  });
+
+  // Clear All
+  document.getElementById('btnClearAll').addEventListener('click', () => {
+    if (!STATE.events.length && !STATE.sourceFiles.length) return;
+    if (!confirm('確定要清空目前所有已載入的檔案與紀事？')) return;
+    STATE.sourceFiles = [];
+    STATE.events = [];
+    STATE.unmatchedImages = [];
+    STATE.selectedFileId = null;
+    localStorage.removeItem('vghtpe_chronicle_draft_v1');
+    renderAll();
+    toast('已清空工作區', 'info');
+  });
+
+  // Category filter pills & search
+  document.getElementById('categoryPills').addEventListener('click', (e) => {
+    const btn = e.target.closest('.pill');
+    if (!btn) return;
+    STATE.activeCategory = btn.dataset.cat;
+    document.querySelectorAll('#categoryPills .pill').forEach(p => p.classList.toggle('active', p === btn));
+    renderEditor();
+  });
+  document.getElementById('searchInput').addEventListener('input', (e) => {
+    STATE.searchQuery = e.target.value;
+    renderEditor();
+  });
+
+  // File list click delegation
+  document.getElementById('fileList').addEventListener('click', (e) => {
+    const rawBtn = e.target.closest('[data-viewraw]');
+    if (rawBtn) {
+      e.stopPropagation();
+      openRawModal(rawBtn.dataset.viewraw);
+      return;
+    }
+    const item = e.target.closest('.file-item');
+    if (!item) return;
+    const sf = STATE.sourceFiles.find(s => s.id === item.dataset.sfid);
+    if (!sf) return;
+    STATE.selectedFileId = sf.id;
+    renderFileList();
+    renderEditor();
+    if (sf.eventId) {
+      const card = document.getElementById('card_' + sf.eventId);
+      if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  });
+
+  // Editor delegation (clicks & inputs)
+  const ed = document.getElementById('editorScroll');
+  ed.addEventListener('click', (e) => {
+    const t = e.target;
+    if (t.dataset.viewraw) { openRawModal(t.dataset.viewraw); return; }
+    if (t.dataset.moveup) { moveEventWithinDate(t.dataset.moveup, -1); return; }
+    if (t.dataset.movedown) { moveEventWithinDate(t.dataset.movedown, 1); return; }
+    if (t.dataset.addsub) {
+      const ev = STATE.events.find(x => x.id === t.dataset.addsub);
+      if (ev) { ev.subItems.push(''); renderAll(); }
+      return;
+    }
+    if (t.dataset.delsub) {
+      const ev = STATE.events.find(x => x.id === t.dataset.delsub);
+      if (ev) { ev.subItems.splice(parseInt(t.dataset.subidx, 10), 1); renderAll(); }
+      return;
+    }
+    if (t.dataset.addphoto) {
+      STATE.photoTargetEventId = t.dataset.addphoto;
+      document.getElementById('eventPhotoInput').click();
+      return;
+    }
+    if (t.dataset.imgdel) {
+      const ev = STATE.events.find(x => x.id === t.dataset.imgdel);
+      if (ev) { ev.images = ev.images.filter(i => i.id !== t.dataset.imgid); renderAll(); }
+      return;
+    }
+    if (t.dataset.delev) {
+      STATE.events = STATE.events.filter(x => x.id !== t.dataset.delev);
+      saveLocalAutoDraft();
+      renderAll();
+      return;
+    }
+    if (t.dataset.addondate) {
+      const [m, d] = t.dataset.addondate.split('-').map(Number);
+      addManualEvent(m, d);
+    }
+  });
+
+  ed.addEventListener('input', (e) => {
+    const t = e.target;
+    if (t.dataset.evtext) {
+      const ev = STATE.events.find(x => x.id === t.dataset.evtext);
+      if (ev) { ev.text = t.value; saveLocalAutoDraft(); renderPreview(); }
+    } else if (t.dataset.subidx !== undefined && t.dataset.ev) {
+      const ev = STATE.events.find(x => x.id === t.dataset.ev);
+      if (ev) { ev.subItems[parseInt(t.dataset.subidx, 10)] = t.value; saveLocalAutoDraft(); renderPreview(); }
+    } else if (t.dataset.imgcap) {
+      const ev = STATE.events.find(x => x.id === t.dataset.imgcap);
+      const im = ev && ev.images.find(i => i.id === t.dataset.imgid);
+      if (im) { im.caption = t.value; renderPreview(); }
+    }
+  });
+
+  ed.addEventListener('change', (e) => {
+    const t = e.target;
+    if (t.dataset.toggleinc) {
+      const ev = STATE.events.find(x => x.id === t.dataset.toggleinc);
+      if (ev) { ev.included = t.checked; saveLocalAutoDraft(); renderAll(); }
+    } else if (t.dataset.evmonth) {
+      const ev = STATE.events.find(x => x.id === t.dataset.evmonth);
+      if (ev) { ev.month = Math.min(12, Math.max(1, parseInt(t.value, 10) || 1)); saveLocalAutoDraft(); renderAll(); }
+    } else if (t.dataset.evday) {
+      const ev = STATE.events.find(x => x.id === t.dataset.evday);
+      if (ev) { ev.day = Math.min(31, Math.max(1, parseInt(t.value, 10) || 1)); saveLocalAutoDraft(); renderAll(); }
+    } else if (t.dataset.evcat) {
+      const ev = STATE.events.find(x => x.id === t.dataset.evcat);
+      if (ev) {
+        ev.category = t.value;
+        ev.text = ensureCategoryTag(ev.text, ev.category);
+        saveLocalAutoDraft();
+        renderAll();
+      }
+    } else if (t.dataset.imgtoggle) {
+      const ev = STATE.events.find(x => x.id === t.dataset.imgtoggle);
+      const im = ev && ev.images.find(i => i.id === t.dataset.imgid);
+      if (im) { im.enabled = t.checked; renderAll(); }
+    } else if (t.dataset.photolayout) {
+      const ev = STATE.events.find(x => x.id === t.dataset.photolayout);
+      if (ev) { ev.photoLayout = t.value; renderPreview(); }
+    }
+  });
+
+  // Preview click -> jump to card
+  document.getElementById('a4Preview').addEventListener('click', (e) => {
+    const item = e.target.closest('[data-jumpev]');
+    if (!item) return;
+    const card = document.getElementById('card_' + item.dataset.jumpev);
+    if (card) {
+      card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      card.classList.add('highlight');
+      setTimeout(() => card.classList.remove('highlight'), 1400);
+    }
+  });
+
+  // Export DOCX button
+  document.getElementById('btnExportDocx').addEventListener('click', () => {
+    try {
+      const blob = buildDocxBlob();
+      const filename = `臺北榮民總醫院${STATE.rocYear}年${STATE.targetMonth}月份大事記.docx`;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      toast(`已成功匯出：${filename}`, 'success');
+    } catch (err) {
+      toast('匯出失敗：' + err.message, 'error');
+    }
+  });
+
+  renderAll();
+});
+</script>
+</body>
+</html>
