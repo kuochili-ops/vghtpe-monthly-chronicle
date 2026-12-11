@@ -168,6 +168,49 @@
     .btn-export:hover:not(:disabled) {
       background: #fbbf24;
     }
+    .btn-web {
+      background: #0d9488;
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+    }
+    .btn-web:hover:not(:disabled) {
+      background: #14b8a6;
+    }
+    .btn-hero-active {
+      background: #fef3c7;
+      color: #92400e;
+      border-color: #f59e0b;
+    }
+    .role-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .role-pres-press { background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; }
+    .role-pres { background: #e0f2fe; color: #075985; border: 1px solid #7dd3fc; }
+    .role-press { background: #fce7f3; color: #9d174d; border: 1px solid #f9a8d4; }
+    .hero-cand-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      max-height: 44vh;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    .hero-cand-item {
+      border: 1.5px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 12px;
+      cursor: pointer;
+      background: #fff;
+      transition: all 0.15s ease;
+    }
+    .hero-cand-item:hover { border-color: var(--primary); background: var(--surface-alt); }
+    .hero-cand-item.selected { border-color: #d97706; background: #fffbeb; box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.2); }
     .btn-primary {
       background: var(--primary);
       color: #fff;
@@ -919,10 +962,12 @@
     <div class="top-actions">
       <button class="btn btn-light" id="btnSelectDir" title="選擇包含當月公文、開會通知單、新聞稿、Email(.msg)與照片的資料夾">📂 選擇資料目錄</button>
       <button class="btn btn-light" id="btnAddFiles" title="加入單一或多個紀事來源檔案">➕ 加入檔案</button>
-      <button class="btn btn-light" id="btnImportDocx" title="匯入既有大事記 .docx 檔案以繼續編輯">📄 匯入大事記</button>
+      <button class="btn btn-light" id="btnImportDocx" title="匯入既有大事記 .docx 檔案（含圖片與圖說）以編輯或轉網頁版">📄 匯入大事記</button>
       <button class="btn btn-light" id="btnDraftMenu" title="儲存或載入 JSON 編輯草稿">💾 草稿備份</button>
+      <button class="btn btn-light" id="btnHeroSettings" title="設定互動網頁版的版頭主視覺事件（預設優先：院長記者會 → 院長相關事件）">🌟 版頭設定</button>
       <button class="btn btn-light" id="btnTogglePreview" title="顯示或隱藏右側 Word 排版預覽">👁 預覽</button>
-      <button class="btn btn-export" id="btnExportDocx">⬇ 匯出大事記 .docx</button>
+      <button class="btn btn-web" id="btnExportHtml" title="匯出單檔獨立互動網頁版（含版頭焦點、日期與事件類型分類點選）">🌐 匯出互動網頁 .html</button>
+      <button class="btn btn-export" id="btnExportDocx">⬇ 匯出 Word .docx</button>
     </div>
   </header>
 
@@ -1038,6 +1083,41 @@
   </div>
 </div>
 
+<!-- Hero Banner Picker Modal -->
+<div class="modal-backdrop" id="heroModal">
+  <div class="modal" style="max-width:740px;">
+    <div class="modal-header">
+      <h3>🌟 互動網頁版｜版頭主視覺事件設定</h3>
+      <button class="btn btn-outline btn-sm" id="btnCloseHeroModal">關閉</button>
+    </div>
+    <div class="modal-body" style="display:flex;flex-direction:column;gap:12px;">
+      <div style="font-size:12.5px;color:var(--text-muted);background:var(--primary-soft);padding:9px 12px;border-radius:8px;border-left:3px solid var(--primary);">
+        <strong>自動推薦優先順序：</strong>① <strong>院長相關記者會</strong> 優先 → ② <strong>院長相關事件</strong> 其次 → ③ 其他記者會 → ④ 其餘紀事。<br />
+        編輯者可於下方自由點選任一事件作為網頁版頭焦點，或自訂版頭標題。
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+        <span id="heroCurrentStatus" style="font-size:13px;font-weight:700;color:var(--primary);"></span>
+        <button class="btn btn-outline btn-sm" id="btnHeroAuto">↺ 恢復自動優先選擇</button>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div>
+          <label style="font-size:12px;font-weight:600;color:var(--text-muted);display:block;margin-bottom:3px;">自訂版頭大標題（留空則自動擷取）</label>
+          <input id="heroCustomTitleInput" type="text" class="event-input-inline" style="width:100%;padding:6px 9px;" placeholder="例：115年10月份院務會議暨重大建設推動" />
+        </div>
+        <div>
+          <label style="font-size:12px;font-weight:600;color:var(--text-muted);display:block;margin-bottom:3px;">自訂版頭眉標（留空則依優先角色顯示）</label>
+          <input id="heroCustomKickerInput" type="text" class="event-input-inline" style="width:100%;padding:6px 9px;" placeholder="例：院長焦點紀事／本月頭條" />
+        </div>
+      </div>
+      <div class="hero-cand-list" id="heroCandidateList"></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;padding-top:6px;border-top:1px solid var(--border);">
+        <button class="btn btn-outline" id="btnHeroDone">完成設定</button>
+        <button class="btn btn-web" id="btnHeroExportNow">🌐 立即匯出互動網頁 .html</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- Batch Processing Progress Modal -->
 <div class="modal-backdrop" id="progressModal">
   <div class="modal" style="max-width:500px;">
@@ -1079,6 +1159,9 @@ const STATE = {
   searchQuery: '',
   selectedFileId: null,
   photoTargetEventId: null,
+  heroEventId: null,      // null = 自動依優先順序（院長記者會 → 院長相關事件 → 記者會）
+  heroCustomTitle: '',
+  heroCustomKicker: '',
   sourceFiles: [],   // { id, name, ext, size, status, reason, rawText, detectedYear, detectedMonth, detectedDay, eventId, images[] }
   events: [],        // { id, sourceFileId, sourceName, rocYear, month, day, timeStr, category, unit, title, location, host, text, subItems[], images[{id, dataUrl, mime, width, height, caption, enabled}], photoLayout:'single'|'pair', included, parsedMeta }
   unmatchedImages: [] // { id, name, day, month, dataUrl, mime, width, height }
@@ -2074,27 +2157,52 @@ function cleanOfficialDocLine(line) {
     // 移除公文裝訂線與長串省略點
     .replace(/[…⋯]{2,}/g, '')
     .replace(/\.{5,}/g, '')
+    // 移除公文右側騎縫／條碼 10 碼文號（排除「第1150203719號」正式發文字號）
+    .replace(/(?<!第)(?<!\d)1\d{9}(?!\d|號)/g, '')
     // 移除黏在欄位名稱前的左側裝訂字「裝」「訂」「線」
     .replace(/^[裝訂線\s]+(?=(?:發文|發文字號|速別|密等|附件|開會|主持|聯絡|承辦|出席|列席|副本|正本|備註|主旨|說明|受文|檔\s*號|保存年限|總頁數))/, '')
     .trim();
 }
 
-function stripContactNoise(s) {
+function stripEmailHeaders(s) {
   return String(s || '')
+    // 移除轉寄／回覆標頭起點及之後的郵件表頭（如 From: 公文線上簽核系統信箱 <DOCUMENT@vghtpe.gov.tw> Sent: ...）
+    .replace(/[，,。；;\s]*(?:From|Sent|To|Cc|Bcc|Date|Subject)\s*:\s*[^\n。]*(?:(?:\s+(?:From|Sent|To|Cc|Bcc|Date|Subject)\s*:\s*[^\n。]*)*)/gi, '')
+    .replace(/[，,。；;\s]*(?:寄件者|寄件日期|傳送日期|傳送時間|收件者|副本|密件副本|原始郵件)\s*[：:][^\n。]*/g, '')
+    .replace(/<[^@\s<>]+@[^>\s<>]+>/g, '')
+    .replace(/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, '')
+    .replace(/-{3,}\s*(?:Original Message|原始郵件|轉寄郵件)[^-\n]*-{3,}/gi, '')
+    .replace(/_{5,}/g, '')
+    .trim();
+}
+
+function stripContactNoise(s) {
+  return stripEmailHeaders(s)
+    .replace(/^\[[\s\d-]*\]\s*/g, '')
     .replace(/[裝訂線]?\s*(?:聯絡人(?:及電話)?|承辦人(?:及電話)?|聯絡方式|聯絡電話|院內分機|聯絡分機)\s*[：:][^\n。]*$/g, '')
     .replace(/[裝訂線]?\s*(?:聯絡人(?:及電話)?|承辦人(?:及電話)?|聯絡方式|聯絡電話|院內分機|聯絡分機)\s*[：:][^\n。]*/g, '')
     .replace(/(?:0\d-|\(0\d\))?\d{4}-?\d{4}\s*(?:#|分機|轉)\s*\d+/g, '')
+    .replace(/(?<!第)(?<!\d)1\d{9}(?!\d|號)/g, '')
     .replace(/[…⋯]{2,}/g, '')
     .replace(/\.{5,}/g, '')
+    .replace(/。，/g, '。')
+    .replace(/[，,]{2,}/g, '，')
+    .replace(/。{2,}/g, '。')
+    .replace(/[，,\s]+$/g, '')
     .trim();
 }
 
 function isContactOrNoiseLine(line) {
   const s = cleanOfficialDocLine(line);
   if (!s) return true;
-  if (/^[裝訂線…⋯·\.\-\s]+$/.test(s)) return true;
+  if (/^[裝訂線…⋯·\.\-_\s]+$/.test(s)) return true;
   if (/^(?:聯絡人(?:及電話)?|承辦人(?:及電話)?|聯絡方式|聯絡電話|院內分機|分機|電話|TEL)\s*[：:]/i.test(s)) return true;
   if (/(?:聯絡人及電話|承辦人及電話)\s*[：:]/.test(s)) return true;
+  if (/^(?:From|Sent|To|Cc|Bcc|Date|Subject|Importance)\s*:/i.test(s)) return true;
+  if (/^(?:寄件者|寄件日期|傳送日期|傳送時間|收件者|副本|密件副本|主旨|受文者)\s*[：:]/.test(s)) return true;
+  if (/^-{3,}\s*(?:Original Message|原始郵件|轉寄郵件)/i.test(s)) return true;
+  if (/^第\s*\d+\s*[頁⾴]\s*[，,\/]?\s*共\s*\d+\s*[頁⾴]/.test(s)) return true;
+  if (/^文稿[頁⾴][面⾯]/.test(s)) return true;
   return false;
 }
 
@@ -2340,15 +2448,30 @@ function parseEmailOrMovie(msgObj, filename, defaultYear) {
 
   // Generic email event
   const cleanSubj = stripContactNoise((msgObj.subject || filename.replace(/\.[^.]+$/, '')).replace(/^(?:FW|RE|轉寄|回覆)[：:]\s*/i, '').trim());
-  const bodyFirst = (msgObj.body || '').split(/\r?\n/)
-    .map(s => cleanOfficialDocLine(s))
-    .filter(s => s.length > 6 && !/^各位/.test(s) && !isContactOrNoiseLine(s) && !/敬啟\s*$/.test(s))
-    .map(s => stripContactNoise(s))
-    .filter(Boolean)
-    .slice(0, 2).join(' ');
+  const rawBodyLines = (msgObj.body || '').split(/\r?\n/);
+  const keptBodyLines = [];
+  for (const rawLine of rawBodyLines) {
+    const trimmed = rawLine.trim();
+    // 遇到郵件轉寄／回覆標頭起點即停止擷取，避免把系統信箱 From/Sent/To 帶入內文
+    if (/^(?:From|Sent|To|Cc|Subject)\s*:/i.test(trimmed) || /^(?:寄件者|寄件日期|傳送日期|原始郵件)\s*[：:]/.test(trimmed) || /^-{3,}\s*(?:Original Message|原始郵件|轉寄郵件)/i.test(trimmed)) {
+      if (keptBodyLines.length > 0) break;
+      continue;
+    }
+    const cleaned = stripContactNoise(cleanOfficialDocLine(trimmed));
+    if (cleaned.length > 6 && !/^各位/.test(cleaned) && !isContactOrNoiseLine(cleaned) && !/敬啟\s*$/.test(cleaned)) {
+      keptBodyLines.push(cleaned);
+      if (keptBodyLines.length >= 2) break;
+    }
+  }
+  const bodyFirst = keptBodyLines.join(' ');
   const isMeeting = /會議|開會/.test(cleanSubj);
   const cat = isMeeting ? '會議' : (/規定|函|要點|休診/.test(cleanSubj) ? '規定' : '活動');
-  const text = `${timeStr ? timeStr : ''}${cleanSubj}${bodyFirst && !bodyFirst.includes(cleanSubj) ? '，' + bodyFirst : ''}。(${cat})`;
+  const subjTrim = cleanSubj.replace(/[。，,\s]+$/, '');
+  const bodyTrim = bodyFirst.replace(/[。，,\s]+$/, '');
+  const merged = (bodyTrim && !bodyTrim.includes(subjTrim) && !subjTrim.includes(bodyTrim))
+    ? `${subjTrim}，${bodyTrim}`
+    : subjTrim;
+  const text = `${timeStr ? timeStr : ''}${merged}。(${cat})`;
 
   return {
     type: 'email',
@@ -2713,40 +2836,122 @@ async function processFilesList(files, folderNameHint = '') {
 }
 
 /* ============================================================================
- * Import Existing 大事記 .docx into Editor
+ * Import Existing 大事記 .docx into Editor (Preserves Events, Photos & Captions)
  * ============================================================================ */
 async function importExistingChronicleDocx(file) {
   try {
     const buf = await file.arrayBuffer();
-    const { paragraphs } = await extractDocxContent(buf, { extractImages: false });
+    const zip = await readZip(buf);
+    const docEntry = zip['word/document.xml'];
+    if (!docEntry) throw new Error('DOCX 缺少 word/document.xml');
+
+    // Parse relationships (rId -> word/media/imageN.*)
+    const relMap = {};
+    if (zip['word/_rels/document.xml.rels']) {
+      const relXml = await zip['word/_rels/document.xml.rels'].asText();
+      const rDoc = new DOMParser().parseFromString(relXml, 'application/xml');
+      for (const rel of rDoc.getElementsByTagName('Relationship')) {
+        const id = rel.getAttribute('Id');
+        const target = rel.getAttribute('Target');
+        if (id && target && /^media\//i.test(target)) {
+          relMap[id] = 'word/' + target.replace(/^\/+/, '');
+        }
+      }
+    }
+
+    const xmlStr = await docEntry.asText();
+    const xmlDoc = new DOMParser().parseFromString(xmlStr, 'application/xml');
+    const nsW = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+    const nsA = 'http://schemas.openxmlformats.org/drawingml/2006/main';
+    const nsR = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+
     let curMonth = STATE.targetMonth;
     let curDay = 1;
     let imported = 0;
+    let importedImgs = 0;
+    let lastEvent = null;
+    let lastImgBatch = [];
 
-    for (const p of paragraphs) {
-      const t = p.text.trim();
+    const pNodes = xmlDoc.getElementsByTagNameNS(nsW, 'p');
+    for (const p of pNodes) {
+      let t = '';
+      for (const tn of p.getElementsByTagNameNS(nsW, 't')) t += tn.textContent || '';
+      t = t.trim();
+
+      const blips = p.getElementsByTagNameNS(nsA, 'blip');
+      const jcEl = p.getElementsByTagNameNS(nsW, 'jc')[0];
+      const jc = jcEl ? jcEl.getAttribute('w:val') : '';
+      const numIdEl = p.getElementsByTagNameNS(nsW, 'numId')[0];
+      const numId = numIdEl ? numIdEl.getAttribute('w:val') : '';
+      const pStyleEl = p.getElementsByTagNameNS(nsW, 'pStyle')[0];
+      const pStyle = pStyleEl ? pStyleEl.getAttribute('w:val') : '';
+
+      // 1. Embedded image paragraph -> attach to lastEvent
+      if (blips.length > 0 && lastEvent) {
+        const batch = [];
+        for (const blip of blips) {
+          const rId = blip.getAttributeNS(nsR, 'embed') || blip.getAttribute('r:embed');
+          const mediaPath = rId && relMap[rId];
+          if (mediaPath && zip[mediaPath]) {
+            try {
+              const u8 = await zip[mediaPath].asUint8Array();
+              if (u8.length < 1024) continue;
+              const ext = mediaPath.split('.').pop().toLowerCase();
+              const mime = ext === 'png' ? 'image/png' : 'image/jpeg';
+              const comp = await compressImageBytes(u8, mime, 1280, 0.82);
+              const imgObj = {
+                id: uid('img'), name: mediaPath.split('/').pop(),
+                ...comp, caption: '', enabled: true
+              };
+              lastEvent.images.push(imgObj);
+              batch.push(imgObj);
+              importedImgs++;
+            } catch {}
+          }
+        }
+        if (batch.length >= 2) lastEvent.photoLayout = 'pair';
+        lastImgBatch = batch;
+        if (!t) continue;
+      }
+
       if (!t) continue;
-      // Title: 臺北榮民總醫院115年9月份大事記
+
+      // 2. Document Title: 臺北榮民總醫院115年10月份大事記
       const titleM = t.match(/臺北榮民總醫院\s*(\d{3})\s*年\s*(\d{1,2})\s*月份大事記/);
       if (titleM) {
         STATE.rocYear = parseInt(titleM[1], 10);
         STATE.targetMonth = parseInt(titleM[2], 10);
         curMonth = STATE.targetMonth;
         syncPeriodInputs();
+        lastEvent = null;
+        lastImgBatch = [];
         continue;
       }
-      // Date heading: 9月1日(星期二)
+
+      // 3. Date heading: 10月15日(星期四)
       const dateM = t.match(/^(\d{1,2})\s*月\s*(\d{1,2})\s*日\s*[\(（]星期[一二三四五六日][\)）]$/);
       if (dateM) {
         curMonth = parseInt(dateM[1], 10);
         curDay = parseInt(dateM[2], 10);
+        lastEvent = null;
+        lastImgBatch = [];
         continue;
       }
-      // Event paragraph (pStyle === 'a3' and numId present, or substantial body)
-      if (p.numId || (p.pStyle === 'a3' && p.jc === 'both' && t.length > 12)) {
+
+      // 4. Photo caption (short centered text immediately after image paragraph, no numbering)
+      if (!numId && jc === 'center' && lastImgBatch.length > 0 && t.length <= 60) {
+        lastImgBatch[lastImgBatch.length - 1].caption = t;
+        lastImgBatch = [];
+        continue;
+      }
+
+      // 5. Event paragraph
+      if (numId || (pStyle === 'a3' && jc === 'both' && t.length > 8)) {
         const catM = t.match(/[\(（](會議|活動|規定|任免|其他)[\)）]\s*$/);
-        const cat = catM ? catM[1] : '無標籤';
-        STATE.events.push({
+        const cat = catM ? catM[1] : (/記者會|演講|音樂會|電影|講座|活動/.test(t) ? '活動' : (/會議|召開/.test(t) ? '會議' : '無標籤'));
+        const bodyClean = stripContactNoise(t.replace(/\s*[\(（](會議|活動|規定|任免|其他)[\)）]\s*$/, ''));
+        const cleanedText = ensureCategoryTag(bodyClean || t, cat);
+        const ev = {
           id: uid('ev'),
           sourceFileId: null,
           sourceName: file.name,
@@ -2756,21 +2961,1125 @@ async function importExistingChronicleDocx(file) {
           timeStr: '',
           category: cat,
           unit: '', title: '', location: '', host: '',
-          text: t,
+          text: cleanedText,
           subItems: [],
           images: [],
           photoLayout: 'single',
           included: true,
           parsedMeta: null
-        });
+        };
+        STATE.events.push(ev);
+        lastEvent = ev;
+        lastImgBatch = [];
         imported++;
       }
     }
     saveLocalAutoDraft();
     renderAll();
-    toast(`已匯入「${file.name}」共 ${imported} 則紀事`, 'success');
+    toast(`已匯入「${file.name}」共 ${imported} 則紀事${importedImgs ? `、${importedImgs} 張圖片` : ''}`, 'success');
   } catch (e) {
     toast('匯入大事記失敗：' + e.message, 'error');
+  }
+}
+
+/* ============================================================================
+ * Hero Banner Priority Engine & Interactive HTML Edition Publisher
+ * - Priority 1: 院長有關的記者會
+ * - Priority 2: 院長相關的事件
+ * - Priority 3: 其他記者會（有圖優先）
+ * - Priority 4: 其他含圖活動／一般紀事
+ * ============================================================================ */
+function classifyEventRole(ev) {
+  const t = String(ev.text || '') + ' ' + String(ev.host || '') + ' ' + String(ev.title || '');
+  // 精準識別「院長」（排除單純出現「副院長」）
+  const hasPresident = /陳院長|陳威明|陳召集人威明|(?:^|[^副])院長/.test(t);
+  // 識別記者會（排除單純颱風停診／連假門診公告）
+  const isClinicNotice = /門診停診|開設門診如下|跑馬燈|休診/.test(t);
+  const hasPress = /記者會/.test(t) && !isClinicNotice;
+  const activeImgs = (ev.images || []).filter(i => i.enabled);
+  const hasImg = activeImgs.length > 0;
+
+  let tier = 5;
+  let score = 10;
+  let roleLabel = '一般紀事';
+  let kicker = '本月精選紀事';
+  let badgeClass = '';
+
+  if (hasPresident && hasPress) {
+    tier = 1;
+    score = 400 + (hasImg ? 40 : 0);
+    roleLabel = '院長相關記者會';
+    kicker = '院長焦點記者會';
+    badgeClass = 'role-pres-press';
+  } else if (hasPresident) {
+    tier = 2;
+    const majorBonus = /院務會議|揭幕|典禮|演練|音樂會|大會|追蹤會議|籌備會/.test(t) ? 20 : 0;
+    const yuanwuBonus = /院務會議/.test(t) ? 15 : 0;
+    score = 300 + (hasImg ? 50 : 0) + majorBonus + yuanwuBonus;
+    roleLabel = '院長相關事件';
+    kicker = '院長焦點紀事';
+    badgeClass = 'role-pres';
+  } else if (hasPress) {
+    tier = 3;
+    score = 200 + (hasImg ? 40 : 0);
+    roleLabel = '醫療／公益記者會';
+    kicker = '本月焦點記者會';
+    badgeClass = 'role-press';
+  } else if (hasImg) {
+    tier = 4;
+    score = 100 + Math.min(20, activeImgs.length * 4);
+    roleLabel = '精選附圖活動';
+    kicker = '本月活動焦點';
+  }
+
+  return { hasPresident, hasPress, hasImg, tier, score, roleLabel, kicker, badgeClass };
+}
+
+function extractEventHeadline(ev) {
+  const raw = String(ev.text || '').replace(/\s*[\(（](會議|活動|規定|任免|其他)[\)）]\s*$/, '').trim();
+  // 1. 優先抓取「…」內最長有意義標題
+  const qMatches = [...raw.matchAll(/[「『]([^「」『』]{4,70})[」』]/g)].map(m => m[1].trim());
+  if (qMatches.length > 0) {
+    // 優先取非過長通知的主標題
+    const best = qMatches.find(q => !/停診|跑馬燈/.test(q) && q.length >= 6) || qMatches[0];
+    return best.length > 46 ? best.slice(0, 46) + '…' : best;
+  }
+  // 2. 否則取第一句
+  const firstSent = raw.split(/[，。；]/)[0] || raw;
+  return firstSent.length > 44 ? firstSent.slice(0, 44) + '…' : firstSent;
+}
+
+function getHeroCandidates() {
+  const included = STATE.events.filter(e => e.included);
+  return included.map(ev => ({
+    ev,
+    role: classifyEventRole(ev),
+    headline: extractEventHeadline(ev)
+  })).sort((a, b) => {
+    if (b.role.score !== a.role.score) return b.role.score - a.role.score;
+    if (a.ev.month !== b.ev.month) return a.ev.month - b.ev.month;
+    return a.ev.day - b.ev.day;
+  });
+}
+
+function getEffectiveHeroSelection() {
+  const cands = getHeroCandidates();
+  if (!cands.length) return null;
+  if (STATE.heroEventId) {
+    const manual = cands.find(c => c.ev.id === STATE.heroEventId);
+    if (manual) return { ...manual, isManual: true };
+  }
+  return { ...cands[0], isManual: false };
+}
+
+function renderHeroModal() {
+  const cands = getHeroCandidates();
+  const sel = getEffectiveHeroSelection();
+  const statusEl = document.getElementById('heroCurrentStatus');
+  const listEl = document.getElementById('heroCandidateList');
+  document.getElementById('heroCustomTitleInput').value = STATE.heroCustomTitle || '';
+  document.getElementById('heroCustomKickerInput').value = STATE.heroCustomKicker || '';
+
+  if (!cands.length) {
+    statusEl.textContent = '尚未有納入匯出的紀事項目';
+    listEl.innerHTML = `<div style="padding:18px;text-align:center;color:var(--text-muted);">請先匯入資料目錄或大事記檔案</div>`;
+    return;
+  }
+
+  const modeText = sel.isManual ? '（編輯者手動指定）' : `（系統依優先序自動推薦：${sel.role.roleLabel}）`;
+  statusEl.textContent = `目前版頭：${sel.ev.month}/${sel.ev.day} ${sel.headline} ${modeText}`;
+
+  listEl.innerHTML = cands.map(c => {
+    const isSel = sel && sel.ev.id === c.ev.id;
+    const wk = getWeekdayZh(c.ev.rocYear, c.ev.month, c.ev.day);
+    const imgCount = (c.ev.images || []).filter(i => i.enabled).length;
+    const badgeHtml = c.role.badgeClass
+      ? `<span class="role-badge ${c.role.badgeClass}">${c.role.tier === 1 ? '👑' : (c.role.tier === 2 ? '⭐' : '📣')} ${c.role.roleLabel}</span>`
+      : `<span class="tag tag-other">${escapeHtml(c.ev.category || '紀事')}</span>`;
+    const previewBody = c.ev.text.length > 90 ? c.ev.text.slice(0, 90) + '…' : c.ev.text;
+    return `
+      <div class="hero-cand-item ${isSel ? 'selected' : ''}" data-pickhero="${c.ev.id}">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <strong>${isSel ? '★ ' : ''}${c.ev.month}月${c.ev.day}日(星期${wk})</strong>
+            ${badgeHtml}
+            ${imgCount ? `<span class="tag tag-img">📷 ${imgCount}張</span>` : ''}
+          </div>
+          <span style="font-size:11.5px;color:${isSel ? '#b45309' : 'var(--text-muted)'};font-weight:700;">${isSel ? '已選為版頭' : '點擊選為版頭'}</span>
+        </div>
+        <div style="font-weight:700;font-size:13.5px;color:var(--text);margin-bottom:2px;">${escapeHtml(c.headline)}</div>
+        <div style="font-size:12px;color:var(--text-muted);line-height:1.45;">${escapeHtml(previewBody)}</div>
+      </div>`;
+  }).join('');
+}
+
+function buildInteractiveHtmlBlob() {
+  const groups = getSortedGroupedEvents(true);
+  if (!groups.length) throw new Error('沒有任何納入匯出的紀事項目');
+
+  const sel = getEffectiveHeroSelection();
+  const titleText = `臺北榮民總醫院 ${STATE.rocYear}年${STATE.targetMonth}月份大事記`;
+
+  // Flatten clean dataset for embedded JSON inside exported HTML
+  const payloadEvents = [];
+  for (const g of groups) {
+    const wk = getWeekdayZh(g.rocYear, g.month, g.day);
+    g.items.forEach((ev, idx) => {
+      const role = classifyEventRole(ev);
+      const imgs = (ev.images || []).filter(i => i.enabled).map(im => ({
+        src: im.dataUrl,
+        caption: im.caption || ''
+      }));
+      const catClean = (!ev.category || ev.category === '無標籤') ? '其他' : ev.category;
+      payloadEvents.push({
+        id: ev.id,
+        dateKey: `${g.month}-${g.day}`,
+        month: g.month,
+        day: g.day,
+        weekday: wk,
+        seq: idx + 1,
+        seqZh: getChineseNum(idx + 1),
+        category: catClean,
+        hasPresident: role.hasPresident,
+        hasPress: role.hasPress,
+        tier: role.tier,
+        score: role.score,
+        roleLabel: role.roleLabel,
+        kicker: role.kicker,
+        headline: extractEventHeadline(ev),
+        text: ensureCategoryTag(ev.text.trim(), ev.category),
+        subItems: (ev.subItems || []).map(s => s.trim()).filter(Boolean),
+        photoLayout: ev.photoLayout || 'single',
+        images: imgs
+      });
+    });
+  }
+
+  const exportPayload = {
+    rocYear: STATE.rocYear,
+    month: STATE.targetMonth,
+    docTitle: titleText,
+    heroEventId: sel ? sel.ev.id : payloadEvents[0].id,
+    heroCustomTitle: (STATE.heroCustomTitle || '').trim(),
+    heroCustomKicker: (STATE.heroCustomKicker || '').trim(),
+    generatedAt: new Date().toLocaleDateString('zh-TW'),
+    events: payloadEvents
+  };
+
+  // Safe JSON serialization (escape angle brackets and line separators)
+  const safeJson = JSON.stringify(exportPayload)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+
+  const html = `<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${escapeHtml(titleText)}</title>
+  <style>
+    :root {
+      --teal-950: #072933;
+      --teal-900: #0b3d4a;
+      --teal-800: #115466;
+      --teal-700: #166c82;
+      --teal-100: #e6f3f6;
+      --gold-500: #c8922f;
+      --gold-100: #fdf5e4;
+      --bg: #f4f6f7;
+      --paper: #ffffff;
+      --ink: #1a242c;
+      --muted: #596975;
+      --border: #dce3e8;
+      --radius: 14px;
+      --ui-font: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", system-ui, -apple-system, sans-serif;
+      --serif-font: "DFKai-SB", "BiauKai", "標楷體", "Noto Serif TC", serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--ui-font);
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.65;
+    }
+    body.font-serif .ev-text,
+    body.font-serif .hero-excerpt {
+      font-family: var(--serif-font);
+      font-size: 17.5px;
+      line-height: 1.75;
+    }
+
+    /* Top Institutional Ribbon */
+    .masthead {
+      background: var(--teal-950);
+      color: rgba(255,255,255,0.9);
+      padding: 10px 24px;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      border-bottom: 2px solid var(--gold-500);
+    }
+    .masthead-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      letter-spacing: 1px;
+    }
+    .masthead-mark {
+      background: var(--gold-500);
+      color: #fff;
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-weight: 800;
+    }
+    .masthead-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .mini-btn {
+      background: rgba(255,255,255,0.12);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.24);
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-family: var(--ui-font);
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .mini-btn:hover { background: rgba(255,255,255,0.24); }
+
+    /* Hero Banner */
+    .hero-wrap {
+      background: radial-gradient(circle at 85% 20%, rgba(200,146,47,0.18), transparent 45%),
+                  linear-gradient(135deg, var(--teal-900) 0%, var(--teal-800) 60%, #104959 100%);
+      color: #fff;
+      padding: 36px 24px 30px;
+      position: relative;
+      overflow: hidden;
+    }
+    .hero-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.35fr 0.95fr;
+      gap: 28px;
+      align-items: center;
+    }
+    @media (max-width: 860px) {
+      .hero-grid { grid-template-columns: 1fr; }
+    }
+    .hero-kicker-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .hero-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: var(--gold-500);
+      color: #1c1917;
+      font-weight: 800;
+      font-size: 12.5px;
+      padding: 3px 12px;
+      border-radius: 999px;
+      letter-spacing: 0.5px;
+    }
+    .hero-date-pill {
+      font-size: 13px;
+      color: rgba(255,255,255,0.88);
+      background: rgba(255,255,255,0.12);
+      padding: 3px 11px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.2);
+    }
+    .hero-title {
+      margin: 0 0 12px;
+      font-size: clamp(22px, 3vw, 31px);
+      line-height: 1.35;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      color: #fff;
+    }
+    .hero-excerpt {
+      margin: 0 0 18px;
+      font-size: 15px;
+      color: rgba(255,255,255,0.9);
+      line-height: 1.75;
+    }
+    .hero-cta-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .hero-btn {
+      background: #fff;
+      color: var(--teal-900);
+      border: none;
+      border-radius: 8px;
+      padding: 8px 16px;
+      font-weight: 700;
+      font-size: 13.5px;
+      font-family: var(--ui-font);
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.18);
+    }
+    .hero-btn:hover { background: var(--gold-100); }
+    .hero-media-card {
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.18);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: 0 14px 34px rgba(0,0,0,0.25);
+    }
+    .hero-media-card img {
+      display: block;
+      width: 100%;
+      max-height: 280px;
+      object-fit: cover;
+      cursor: zoom-in;
+    }
+    .hero-media-caption {
+      padding: 8px 12px;
+      font-size: 12px;
+      color: rgba(255,255,255,0.85);
+      text-align: center;
+      background: rgba(0,0,0,0.24);
+    }
+    .hero-stats-box {
+      padding: 22px 20px;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+    .stat-tile {
+      background: rgba(255,255,255,0.09);
+      border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .stat-num {
+      font-size: 26px;
+      font-weight: 800;
+      color: #fde68a;
+      line-height: 1.1;
+    }
+    .stat-label {
+      font-size: 12px;
+      color: rgba(255,255,255,0.8);
+      margin-top: 4px;
+    }
+    .hero-switcher {
+      margin-top: 22px;
+      padding-top: 14px;
+      border-top: 1px solid rgba(255,255,255,0.16);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .hero-switcher-label {
+      font-size: 12px;
+      color: rgba(255,255,255,0.75);
+      font-weight: 600;
+      margin-right: 4px;
+    }
+    .hero-sw-pill {
+      background: rgba(255,255,255,0.1);
+      color: rgba(255,255,255,0.92);
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 999px;
+      padding: 4px 11px;
+      font-size: 12px;
+      cursor: pointer;
+      font-family: var(--ui-font);
+      max-width: 240px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      transition: all 0.15s;
+    }
+    .hero-sw-pill:hover { background: rgba(255,255,255,0.22); }
+    .hero-sw-pill.active {
+      background: var(--gold-500);
+      color: #1c1917;
+      border-color: var(--gold-500);
+      font-weight: 700;
+    }
+
+    /* Sticky Interactive Filter Hub */
+    .filter-hub {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(255,255,255,0.96);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      box-shadow: 0 3px 12px rgba(11,61,74,0.06);
+    }
+    .filter-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 12px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .filter-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .filter-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--teal-900);
+      min-width: 62px;
+      flex-shrink: 0;
+    }
+    .pill-strip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      flex: 1;
+    }
+    .date-strip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 3px;
+      flex: 1;
+    }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--ink);
+      font-size: 12.5px;
+      font-weight: 600;
+      font-family: var(--ui-font);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.14s ease;
+    }
+    .chip:hover { border-color: var(--teal-700); color: var(--teal-800); }
+    .chip.active {
+      background: var(--teal-900);
+      color: #fff;
+      border-color: var(--teal-900);
+    }
+    .chip .cnt {
+      font-size: 11px;
+      padding: 0 6px;
+      border-radius: 999px;
+      background: rgba(0,0,0,0.07);
+    }
+    .chip.active .cnt {
+      background: rgba(255,255,255,0.22);
+      color: #fff;
+    }
+    .search-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .search-input {
+      padding: 6px 12px;
+      border: 1px solid #c3cfd6;
+      border-radius: 8px;
+      font-size: 13px;
+      width: 260px;
+      max-width: 100%;
+      font-family: var(--ui-font);
+    }
+    .search-input:focus { outline: none; border-color: var(--teal-700); box-shadow: 0 0 0 3px rgba(22,108,130,0.12); }
+    .result-info { font-size: 12.5px; color: var(--muted); }
+
+    /* Main Content Timeline */
+    .main-container {
+      max-width: 1120px;
+      margin: 22px auto 60px;
+      padding: 0 24px;
+    }
+    .date-section {
+      margin-bottom: 28px;
+    }
+    .date-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 16px;
+      background: var(--paper);
+      border: 1px solid var(--border);
+      border-left: 5px solid var(--teal-800);
+      border-radius: 10px;
+      margin-bottom: 12px;
+      box-shadow: 0 2px 6px rgba(11,61,74,0.04);
+    }
+    .date-header h2 {
+      margin: 0;
+      font-size: 17px;
+      color: var(--teal-900);
+      font-weight: 800;
+    }
+    .date-header .count-badge {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .event-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .ev-card {
+      background: var(--paper);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+      box-shadow: 0 2px 8px rgba(15,36,50,0.04);
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .ev-card.flash {
+      border-color: var(--gold-500);
+      box-shadow: 0 0 0 4px rgba(200,146,47,0.22);
+    }
+    .ev-top {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+    .ev-seq {
+      font-family: var(--serif-font);
+      font-weight: 700;
+      font-size: 13px;
+      background: var(--teal-900);
+      color: #fff;
+      padding: 2px 8px;
+      border-radius: 5px;
+    }
+    .cat-tag {
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 2px 9px;
+      border-radius: 999px;
+    }
+    .cat-會議 { background: #e0f2fe; color: #075985; }
+    .cat-活動 { background: #dcfce7; color: #166534; }
+    .cat-規定 { background: #fef3c7; color: #92400e; }
+    .cat-任免 { background: #ede9fe; color: #5b21b6; }
+    .cat-其他 { background: #f1f5f9; color: #475569; }
+    .special-tag {
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 2px 9px;
+      border-radius: 999px;
+    }
+    .tag-pres { background: #fffbeb; color: #92400e; border: 1px solid #f59e0b; }
+    .tag-press { background: #fdf2f8; color: #9d174d; border: 1px solid #f472b6; }
+    .ev-text {
+      font-size: 15.5px;
+      line-height: 1.75;
+      color: var(--ink);
+      text-align: justify;
+      word-break: break-word;
+    }
+    .ev-subs {
+      margin: 8px 0 0 22px;
+      padding: 0;
+      list-style: none;
+    }
+    .ev-subs li { margin-bottom: 4px; font-size: 14.5px; }
+    .ev-gallery {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .ev-gallery.single-img {
+      grid-template-columns: minmax(240px, 460px);
+    }
+    .ev-fig {
+      margin: 0;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      overflow: hidden;
+      background: #f8fafb;
+    }
+    .ev-fig img {
+      display: block;
+      width: 100%;
+      height: 190px;
+      object-fit: cover;
+      cursor: zoom-in;
+      transition: transform 0.2s;
+    }
+    .ev-gallery.single-img .ev-fig img {
+      height: auto;
+      max-height: 300px;
+      object-fit: contain;
+      background: #f1f5f9;
+    }
+    .ev-fig img:hover { transform: scale(1.02); }
+    .ev-fig figcaption {
+      padding: 6px 10px;
+      font-size: 12px;
+      color: var(--muted);
+      text-align: center;
+      border-top: 1px solid var(--border);
+    }
+    .empty-msg {
+      background: var(--paper);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 40px 20px;
+      text-align: center;
+      color: var(--muted);
+    }
+
+    /* Lightbox */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      background: rgba(7, 20, 28, 0.88);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 20px;
+    }
+    .lightbox.open { display: flex; }
+    .lightbox img {
+      max-width: 92vw;
+      max-height: 78vh;
+      border-radius: 8px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+    }
+    .lightbox-cap {
+      color: #fff;
+      margin-top: 12px;
+      font-size: 14px;
+      text-align: center;
+      max-width: 80vw;
+    }
+    .lightbox-nav {
+      margin-top: 12px;
+      display: flex;
+      gap: 10px;
+    }
+
+    .page-footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 12px;
+      padding: 24px 16px 40px;
+      border-top: 1px solid var(--border);
+    }
+    @media print {
+      .masthead-actions, .filter-hub, .hero-switcher, .hero-cta-row { display: none !important; }
+      .hero-wrap { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .ev-card { break-inside: avoid; box-shadow: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="masthead">
+    <div class="masthead-brand">
+      <span class="masthead-mark">北榮大事記</span>
+      <span id="mastheadTitle"></span>
+    </div>
+    <div class="masthead-actions">
+      <button class="mini-btn" id="btnFontToggle">切換標楷體閱讀</button>
+      <button class="mini-btn" onclick="window.print()">列印／另存 PDF</button>
+    </div>
+  </header>
+
+  <section class="hero-wrap">
+    <div class="hero-inner" id="heroContainer"></div>
+  </section>
+
+  <nav class="filter-hub" aria-label="日期與事件類型篩選">
+    <div class="filter-inner">
+      <div class="filter-row">
+        <span class="filter-label">事件類型</span>
+        <div class="pill-strip" id="typeBar"></div>
+      </div>
+      <div class="filter-row">
+        <span class="filter-label">日期點選</span>
+        <div class="date-strip" id="dateBar"></div>
+      </div>
+      <div class="search-row">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <input type="text" class="search-input" id="kwInput" placeholder="搜尋關鍵字、會議、單位、主持人…" />
+          <button class="chip" id="btnResetFilters" style="display:none;">✕ 清除篩選</button>
+        </div>
+        <div class="result-info" id="resultInfo"></div>
+      </div>
+    </div>
+  </nav>
+
+  <main class="main-container" id="timelineRoot"></main>
+
+  <footer class="page-footer" id="pageFooter"></footer>
+
+  <div class="lightbox" id="lightbox">
+    <img id="lbImg" src="" alt="" />
+    <div class="lightbox-cap" id="lbCap"></div>
+    <div class="lightbox-nav">
+      <button class="mini-btn" id="lbPrev">← 上一張</button>
+      <button class="mini-btn" id="lbClose">關閉 (ESC)</button>
+      <button class="mini-btn" id="lbNext">下一張 →</button>
+    </div>
+  </div>
+
+  <script id="chronicleData" type="application/json">${safeJson}<\/script>
+  <script>
+    (function () {
+      const DATA = JSON.parse(document.getElementById('chronicleData').textContent);
+      const EVENTS = DATA.events || [];
+      const UI = {
+        selectedDate: 'ALL',
+        selectedType: 'ALL',
+        keyword: '',
+        activeHeroId: DATA.heroEventId || (EVENTS[0] && EVENTS[0].id) || null,
+        lbPhotos: [],
+        lbIdx: 0
+      };
+
+      const CN_SUB = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
+      function esc(s) {
+        return String(s == null ? '' : s)
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+
+      document.getElementById('mastheadTitle').textContent = DATA.docTitle;
+      document.getElementById('pageFooter').textContent = DATA.docTitle + '｜互動網頁版（產製日期：' + DATA.generatedAt + '）';
+
+      // Ranked hero quick-switcher candidates (院長記者會優先 -> 院長事件 -> 其他記者會)
+      const heroOptions = [...EVENTS]
+        .filter(e => e.tier <= 3 || e.id === DATA.heroEventId)
+        .sort((a, b) => (a.id === DATA.heroEventId ? -1 : (b.id === DATA.heroEventId ? 1 : (b.score - a.score || a.day - b.day))))
+        .slice(0, 6);
+
+      function renderHero() {
+        const hero = EVENTS.find(e => e.id === UI.activeHeroId) || EVENTS[0];
+        const container = document.getElementById('heroContainer');
+        if (!hero) { container.innerHTML = ''; return; }
+        const isPrimaryHero = hero.id === DATA.heroEventId;
+        const kicker = (isPrimaryHero && DATA.heroCustomKicker) ? DATA.heroCustomKicker : hero.kicker;
+        const headline = (isPrimaryHero && DATA.heroCustomTitle) ? DATA.heroCustomTitle : hero.headline;
+        const excerpt = hero.text.length > 180 ? hero.text.slice(0, 180) + '…' : hero.text;
+
+        const uniqueDates = new Set(EVENTS.map(e => e.dateKey)).size;
+        const presCount = EVENTS.filter(e => e.hasPresident).length;
+        const pressCount = EVENTS.filter(e => e.hasPress).length;
+        const photoCount = EVENTS.reduce((s, e) => s + (e.images ? e.images.length : 0), 0);
+
+        let rightHtml = '';
+        if (hero.images && hero.images.length > 0) {
+          const im = hero.images[0];
+          rightHtml =
+            '<div class="hero-media-card">' +
+              '<img src="' + im.src + '" alt="" data-herolb="1" />' +
+              (im.caption ? '<div class="hero-media-caption">' + esc(im.caption) + '</div>' : '') +
+            '</div>';
+        } else {
+          rightHtml =
+            '<div class="hero-media-card"><div class="hero-stats-box">' +
+              '<div class="stat-tile"><div class="stat-num">' + EVENTS.length + '</div><div class="stat-label">本月紀事總則數</div></div>' +
+              '<div class="stat-tile"><div class="stat-num">' + uniqueDates + '</div><div class="stat-label">紀事涵蓋天數</div></div>' +
+              '<div class="stat-tile"><div class="stat-num">' + presCount + '</div><div class="stat-label">院長相關焦點</div></div>' +
+              '<div class="stat-tile"><div class="stat-num">' + (pressCount || photoCount) + '</div><div class="stat-label">' + (pressCount ? '重大記者會場次' : '精選活動照片') + '</div></div>' +
+            '</div></div>';
+        }
+
+        const switcherHtml = heroOptions.length > 1
+          ? '<div class="hero-switcher"><span class="hero-switcher-label">焦點切換：</span>' +
+            heroOptions.map(o =>
+              '<button class="hero-sw-pill ' + (o.id === hero.id ? 'active' : '') + '" data-swhero="' + o.id + '" title="' + esc(o.headline) + '">' +
+                (o.tier === 1 ? '👑 ' : (o.tier === 2 ? '⭐ ' : (o.tier === 3 ? '📣 ' : ''))) +
+                o.month + '/' + o.day + ' ' + esc(o.headline) +
+              '</button>'
+            ).join('') + '</div>'
+          : '';
+
+        container.innerHTML =
+          '<div class="hero-grid">' +
+            '<div>' +
+              '<div class="hero-kicker-row">' +
+                '<span class="hero-kicker">' + (hero.tier === 1 ? '👑 ' : (hero.tier === 2 ? '⭐ ' : '📣 ')) + esc(kicker) + '</span>' +
+                '<span class="hero-date-pill">民國 ' + DATA.rocYear + ' 年 ' + hero.month + ' 月 ' + hero.day + ' 日（星期' + hero.weekday + '）</span>' +
+              '</div>' +
+              '<h1 class="hero-title">' + esc(headline) + '</h1>' +
+              '<p class="hero-excerpt">' + esc(excerpt) + '</p>' +
+              '<div class="hero-cta-row">' +
+                '<button class="hero-btn" data-jump="' + hero.id + '">查看完整紀事 ↓</button>' +
+                (presCount > 0 ? '<button class="mini-btn" data-quicktype="PRESIDENT">檢視全部院長相關事件 (' + presCount + ')</button>' : '') +
+              '</div>' +
+            '</div>' +
+            rightHtml +
+          '</div>' +
+          switcherHtml;
+
+        const heroImg = container.querySelector('[data-herolb]');
+        if (heroImg && hero.images && hero.images.length) {
+          heroImg.addEventListener('click', () => openLightbox(hero.images, 0));
+        }
+      }
+
+      function matchesType(ev, typeKey) {
+        if (typeKey === 'ALL') return true;
+        if (typeKey === 'PRESIDENT') return ev.hasPresident;
+        if (typeKey === 'PRESS') return ev.hasPress;
+        return ev.category === typeKey;
+      }
+
+      function getFilteredEvents() {
+        const kw = UI.keyword.trim().toLowerCase();
+        return EVENTS.filter(ev => {
+          if (UI.selectedDate !== 'ALL' && ev.dateKey !== UI.selectedDate) return false;
+          if (!matchesType(ev, UI.selectedType)) return false;
+          if (kw && !(ev.text.toLowerCase().includes(kw) || ev.headline.toLowerCase().includes(kw))) return false;
+          return true;
+        });
+      }
+
+      function renderFilters() {
+        // 1. Type filter bar
+        const typeDefs = [
+          { key: 'ALL', label: '全部類型' },
+          { key: 'PRESIDENT', label: '👑 院長相關' },
+          { key: 'PRESS', label: '📣 記者會' },
+          { key: '會議', label: '會議' },
+          { key: '活動', label: '活動' },
+          { key: '規定', label: '規定' },
+          { key: '任免', label: '任免' },
+          { key: '其他', label: '其他' }
+        ];
+        const dateScoped = EVENTS.filter(ev => UI.selectedDate === 'ALL' || ev.dateKey === UI.selectedDate);
+        document.getElementById('typeBar').innerHTML = typeDefs.map(td => {
+          const cnt = dateScoped.filter(ev => matchesType(ev, td.key)).length;
+          if (td.key !== 'ALL' && cnt === 0 && UI.selectedDate === 'ALL') return '';
+          return '<button class="chip ' + (UI.selectedType === td.key ? 'active' : '') + '" data-type="' + td.key + '">' +
+            td.label + '<span class="cnt">' + cnt + '</span></button>';
+        }).join('');
+
+        // 2. Date filter bar
+        const dateMap = new Map();
+        for (const ev of EVENTS) {
+          if (!dateMap.has(ev.dateKey)) {
+            dateMap.set(ev.dateKey, { key: ev.dateKey, month: ev.month, day: ev.day, weekday: ev.weekday, count: 0 });
+          }
+          if (matchesType(ev, UI.selectedType)) dateMap.get(ev.dateKey).count++;
+        }
+        const totalForType = EVENTS.filter(ev => matchesType(ev, UI.selectedType)).length;
+        let dateHtml = '<button class="chip ' + (UI.selectedDate === 'ALL' ? 'active' : '') + '" data-date="ALL">全部日期<span class="cnt">' + totalForType + '</span></button>';
+        for (const d of dateMap.values()) {
+          if (d.count === 0 && UI.selectedDate !== d.key) continue;
+          dateHtml += '<button class="chip ' + (UI.selectedDate === d.key ? 'active' : '') + '" data-date="' + d.key + '">' +
+            d.month + '/' + d.day + '(' + d.weekday + ')<span class="cnt">' + d.count + '</span></button>';
+        }
+        document.getElementById('dateBar').innerHTML = dateHtml;
+
+        const hasFilter = UI.selectedDate !== 'ALL' || UI.selectedType !== 'ALL' || UI.keyword.trim() !== '';
+        document.getElementById('btnResetFilters').style.display = hasFilter ? 'inline-flex' : 'none';
+      }
+
+      function renderTimeline() {
+        const list = getFilteredEvents();
+        document.getElementById('resultInfo').textContent = '顯示 ' + list.length + ' / 共 ' + EVENTS.length + ' 則紀事';
+        const root = document.getElementById('timelineRoot');
+        if (!list.length) {
+          root.innerHTML = '<div class="empty-msg">目前篩選條件下無符合的紀事，請調整日期、事件類型或搜尋關鍵字。</div>';
+          return;
+        }
+        const groups = new Map();
+        for (const ev of list) {
+          if (!groups.has(ev.dateKey)) {
+            groups.set(ev.dateKey, { key: ev.dateKey, month: ev.month, day: ev.day, weekday: ev.weekday, items: [] });
+          }
+          groups.get(ev.dateKey).items.push(ev);
+        }
+
+        let html = '';
+        for (const g of groups.values()) {
+          html += '<section class="date-section">';
+          html += '<div class="date-header"><h2>' + g.month + '月' + g.day + '日（星期' + g.weekday + '）</h2><span class="count-badge">' + g.items.length + ' 則紀事</span></div>';
+          html += '<div class="event-list">';
+          g.items.forEach((ev, idx) => {
+            const subs = (ev.subItems || []).length
+              ? '<ul class="ev-subs">' + ev.subItems.map((s, si) => '<li>(' + (CN_SUB[si + 1] || (si + 1)) + ') ' + esc(s) + '</li>').join('') + '</ul>'
+              : '';
+            let gallery = '';
+            if (ev.images && ev.images.length) {
+              const cls = ev.images.length === 1 ? 'ev-gallery single-img' : 'ev-gallery';
+              gallery = '<div class="' + cls + '">' + ev.images.map((im, ii) =>
+                '<figure class="ev-fig"><img loading="lazy" src="' + im.src + '" alt="" data-lbev="' + ev.id + '" data-lbidx="' + ii + '" />' +
+                (im.caption ? '<figcaption>' + esc(im.caption) + '</figcaption>' : '') + '</figure>'
+              ).join('') + '</div>';
+            }
+            html +=
+              '<article class="ev-card" id="ev_' + ev.id + '">' +
+                '<div class="ev-top">' +
+                  '<span class="ev-seq">' + ev.seqZh + '、</span>' +
+                  '<span class="cat-tag cat-' + esc(ev.category) + '">' + esc(ev.category) + '</span>' +
+                  (ev.hasPresident ? '<span class="special-tag tag-pres">⭐ 院長相關</span>' : '') +
+                  (ev.hasPress ? '<span class="special-tag tag-press">📣 記者會</span>' : '') +
+                '</div>' +
+                '<div class="ev-text">' + esc(ev.text) + '</div>' +
+                subs +
+                gallery +
+              '</article>';
+          });
+          html += '</div></section>';
+        }
+        root.innerHTML = html;
+      }
+
+      function openLightbox(photos, startIdx) {
+        UI.lbPhotos = photos || [];
+        UI.lbIdx = startIdx || 0;
+        if (!UI.lbPhotos.length) return;
+        updateLightbox();
+        document.getElementById('lightbox').classList.add('open');
+      }
+      function updateLightbox() {
+        const cur = UI.lbPhotos[UI.lbIdx];
+        if (!cur) return;
+        document.getElementById('lbImg').src = cur.src;
+        document.getElementById('lbCap').textContent = (cur.caption ? cur.caption + '　' : '') + '(' + (UI.lbIdx + 1) + ' / ' + UI.lbPhotos.length + ')';
+      }
+
+      // Wire interactive events
+      document.getElementById('typeBar').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-type]');
+        if (!btn) return;
+        UI.selectedType = btn.dataset.type;
+        renderFilters(); renderTimeline();
+      });
+      document.getElementById('dateBar').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-date]');
+        if (!btn) return;
+        const d = btn.dataset.date;
+        UI.selectedDate = (UI.selectedDate === d && d !== 'ALL') ? 'ALL' : d;
+        renderFilters(); renderTimeline();
+      });
+      document.getElementById('kwInput').addEventListener('input', (e) => {
+        UI.keyword = e.target.value;
+        renderFilters(); renderTimeline();
+      });
+      document.getElementById('btnResetFilters').addEventListener('click', () => {
+        UI.selectedDate = 'ALL'; UI.selectedType = 'ALL'; UI.keyword = '';
+        document.getElementById('kwInput').value = '';
+        renderFilters(); renderTimeline();
+      });
+      document.getElementById('heroContainer').addEventListener('click', (e) => {
+        const sw = e.target.closest('[data-swhero]');
+        if (sw) { UI.activeHeroId = sw.dataset.swhero; renderHero(); return; }
+        const qt = e.target.closest('[data-quicktype]');
+        if (qt) {
+          UI.selectedDate = 'ALL'; UI.selectedType = qt.dataset.quicktype;
+          renderFilters(); renderTimeline();
+          document.querySelector('.filter-hub').scrollIntoView({ behavior: 'smooth' });
+          return;
+        }
+        const jp = e.target.closest('[data-jump]');
+        if (jp) {
+          UI.selectedDate = 'ALL'; UI.selectedType = 'ALL'; UI.keyword = '';
+          document.getElementById('kwInput').value = '';
+          renderFilters(); renderTimeline();
+          const card = document.getElementById('ev_' + jp.dataset.jump);
+          if (card) {
+            card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            card.classList.add('flash');
+            setTimeout(() => card.classList.remove('flash'), 1600);
+          }
+        }
+      });
+      document.getElementById('timelineRoot').addEventListener('click', (e) => {
+        const img = e.target.closest('[data-lbev]');
+        if (!img) return;
+        const ev = EVENTS.find(x => x.id === img.dataset.lbev);
+        if (ev && ev.images) openLightbox(ev.images, parseInt(img.dataset.lbidx, 10) || 0);
+      });
+      document.getElementById('btnFontToggle').addEventListener('click', (e) => {
+        const on = document.body.classList.toggle('font-serif');
+        e.target.textContent = on ? '切換黑體閱讀' : '切換標楷體閱讀';
+      });
+      document.getElementById('lbClose').addEventListener('click', () => document.getElementById('lightbox').classList.remove('open'));
+      document.getElementById('lbPrev').addEventListener('click', () => {
+        if (!UI.lbPhotos.length) return;
+        UI.lbIdx = (UI.lbIdx - 1 + UI.lbPhotos.length) % UI.lbPhotos.length;
+        updateLightbox();
+      });
+      document.getElementById('lbNext').addEventListener('click', () => {
+        if (!UI.lbPhotos.length) return;
+        UI.lbIdx = (UI.lbIdx + 1) % UI.lbPhotos.length;
+        updateLightbox();
+      });
+      document.getElementById('lightbox').addEventListener('click', (e) => {
+        if (e.target.id === 'lightbox') e.target.classList.remove('open');
+      });
+      document.addEventListener('keydown', (e) => {
+        if (!document.getElementById('lightbox').classList.contains('open')) return;
+        if (e.key === 'Escape') document.getElementById('lightbox').classList.remove('open');
+        if (e.key === 'ArrowLeft') document.getElementById('lbPrev').click();
+        if (e.key === 'ArrowRight') document.getElementById('lbNext').click();
+      });
+
+      renderHero();
+      renderFilters();
+      renderTimeline();
+    })();
+  <\/script>
+</body>
+</html>`;
+
+  return new Blob([html], { type: 'text/html;charset=utf-8' });
+}
+
+function triggerExportInteractiveHtml() {
+  try {
+    const blob = buildInteractiveHtmlBlob();
+    const filename = `臺北榮民總醫院${STATE.rocYear}年${STATE.targetMonth}月份大事記_互動網頁版.html`;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    const sel = getEffectiveHeroSelection();
+    toast(`已匯出互動網頁版：${filename}（版頭：${sel ? sel.headline : ''}）`, 'success');
+  } catch (err) {
+    toast('匯出互動網頁失敗：' + err.message, 'error');
   }
 }
 
@@ -3225,12 +4534,18 @@ function renderEditor() {
     return;
   }
 
+  const activeHero = getEffectiveHeroSelection();
   container.innerHTML = groups.map(group => {
     const wk = getWeekdayZh(group.rocYear, group.month, group.day);
     let includedSeq = 0;
     const cardsHtml = group.items.map((ev, idx) => {
       if (ev.included) includedSeq++;
       const seqLabel = ev.included ? `${getChineseNum(includedSeq)}、` : '略過';
+      const role = classifyEventRole(ev);
+      const isHero = activeHero && activeHero.ev.id === ev.id;
+      const roleBadgeHtml = role.badgeClass
+        ? `<span class="role-badge ${role.badgeClass}">${role.tier === 1 ? '👑' : (role.tier === 2 ? '⭐' : '📣')} ${role.roleLabel}</span>`
+        : '';
       const subItemsHtml = (ev.subItems || []).map((st, si) => `
         <div class="sub-item-row">
           <span class="sub-item-badge">(${getChineseNum(si + 1)})</span>
@@ -3282,9 +4597,11 @@ function renderEditor() {
               <select class="event-input-inline" data-evcat="${ev.id}" title="類別標籤">
                 ${['會議','活動','規定','任免','其他','無標籤'].map(c => `<option value="${c}" ${ev.category === c ? 'selected' : ''}>${c === '無標籤' ? '無標籤' : `(${c})`}</option>`).join('')}
               </select>
+              ${roleBadgeHtml}
               ${ev.sourceName ? `<span class="event-source-chip" data-viewraw="${ev.sourceFileId || ''}" title="點擊檢視來源檔：${escapeHtml(ev.sourceName)}">📎 ${escapeHtml(ev.sourceName)}</span>` : ''}
             </div>
             <div class="event-actions">
+              <button class="btn ${isHero ? 'btn-hero-active' : 'btn-outline'} btn-sm" data-sethero="${ev.id}" title="${isHero ? '目前為互動網頁版頭事件' : '指定為互動網頁版頭事件'}">${isHero ? '★ 版頭' : '☆ 版頭'}</button>
               <button class="btn btn-outline btn-sm" data-moveup="${ev.id}" ${idx === 0 ? 'disabled' : ''} title="上移">↑</button>
               <button class="btn btn-outline btn-sm" data-movedown="${ev.id}" ${idx === group.items.length - 1 ? 'disabled' : ''} title="下移">↓</button>
               <button class="btn btn-outline btn-sm" data-addsub="${ev.id}" title="新增 (一)(二) 子項目">＋子項</button>
@@ -3541,6 +4858,46 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btnDraftMenu').addEventListener('click', () => {
     document.getElementById('draftModal').classList.add('open');
   });
+  document.getElementById('btnHeroSettings').addEventListener('click', () => {
+    renderHeroModal();
+    document.getElementById('heroModal').classList.add('open');
+  });
+  document.getElementById('btnCloseHeroModal').addEventListener('click', () => {
+    document.getElementById('heroModal').classList.remove('open');
+  });
+  document.getElementById('btnHeroDone').addEventListener('click', () => {
+    document.getElementById('heroModal').classList.remove('open');
+    renderEditor();
+  });
+  document.getElementById('btnHeroAuto').addEventListener('click', () => {
+    STATE.heroEventId = null;
+    STATE.heroCustomTitle = '';
+    STATE.heroCustomKicker = '';
+    renderHeroModal();
+    renderEditor();
+    toast('已恢復自動依優先順序選擇版頭（院長記者會優先 → 院長事件）', 'info');
+  });
+  document.getElementById('heroCustomTitleInput').addEventListener('input', (e) => {
+    STATE.heroCustomTitle = e.target.value;
+  });
+  document.getElementById('heroCustomKickerInput').addEventListener('input', (e) => {
+    STATE.heroCustomKicker = e.target.value;
+  });
+  document.getElementById('heroCandidateList').addEventListener('click', (e) => {
+    const item = e.target.closest('[data-pickhero]');
+    if (!item) return;
+    STATE.heroEventId = item.dataset.pickhero;
+    renderHeroModal();
+    renderEditor();
+  });
+  document.getElementById('btnHeroExportNow').addEventListener('click', () => {
+    document.getElementById('heroModal').classList.remove('open');
+    triggerExportInteractiveHtml();
+  });
+  document.getElementById('heroModal').addEventListener('click', (e) => {
+    if (e.target.id === 'heroModal') e.target.classList.remove('open');
+  });
+  document.getElementById('btnExportHtml').addEventListener('click', triggerExportInteractiveHtml);
   document.getElementById('btnCloseDraftModal').addEventListener('click', () => {
     document.getElementById('draftModal').classList.remove('open');
   });
@@ -3694,6 +5051,13 @@ document.addEventListener('DOMContentLoaded', () => {
   const ed = document.getElementById('editorScroll');
   ed.addEventListener('click', (e) => {
     const t = e.target;
+    if (t.dataset.sethero) {
+      STATE.heroEventId = t.dataset.sethero;
+      renderEditor();
+      const ev = STATE.events.find(x => x.id === t.dataset.sethero);
+      toast(`已指定為互動網頁版頭：${ev ? extractEventHeadline(ev) : ''}`, 'success');
+      return;
+    }
     if (t.dataset.viewraw) { openRawModal(t.dataset.viewraw); return; }
     if (t.dataset.moveup) { moveEventWithinDate(t.dataset.moveup, -1); return; }
     if (t.dataset.movedown) { moveEventWithinDate(t.dataset.movedown, 1); return; }
