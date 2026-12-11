@@ -2,6 +2,7 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>臺北榮民總醫院｜每月大事記編輯器</title>
   <!-- Optional pdf.js UMD (works online; built-in pure-JS FlateDecode+ToUnicode PDF parser handles offline automatically) -->
@@ -848,9 +849,49 @@
       background: rgba(255, 255, 255, 0.18);
       color: rgba(255, 255, 255, 0.92);
     }
+
+    /* Batch Progress Overlay */
+    .progress-bar-track {
+      width: 100%;
+      height: 12px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 10px 0 8px;
+    }
+    .progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--primary), #1d8099);
+      transition: width 0.12s ease;
+    }
+    .ie-warning-banner {
+      display: none;
+      background: #991b1b;
+      color: #fff;
+      padding: 12px 18px;
+      font-size: 14px;
+      line-height: 1.6;
+      border-bottom: 3px solid #f59e0b;
+    }
   </style>
 </head>
 <body>
+<div id="ieWarningBanner" class="ie-warning-banner">
+  <strong>⚠ 偵測到瀏覽器目前處於「IE 相容模式」或舊版瀏覽器（網址列顯示 IE 圖示）：</strong><br />
+  本編輯器需要現代瀏覽器引擎才能高速解析大量 PDF／DOCX／MSG 檔案。請點擊 Edge 網址列左側的 <strong>IE 圖示 →「離開 IE 模式」</strong>（或在「設定 → 預設瀏覽器」將此網址移出 IE 模式），或改用 <strong>Google Chrome</strong> 開啟。
+</div>
+<script>
+  // ES5-only pre-flight check so even IE11 / Edge IE Mode can display the guidance banner
+  (function () {
+    var isIE = !!document.documentMode || /MSIE |Trident\//.test(navigator.userAgent);
+    var missingModern = (typeof Promise === 'undefined') || (typeof TextDecoder === 'undefined') || (typeof DecompressionStream === 'undefined');
+    if (isIE || missingModern) {
+      var b = document.getElementById('ieWarningBanner');
+      if (b) b.style.display = 'block';
+    }
+  })();
+</script>
 <div class="app-shell">
   <!-- Top Bar -->
   <header class="topbar">
@@ -993,6 +1034,25 @@
       </p>
       <button class="btn btn-primary" id="btnExportJson">⬇ 下載 JSON 編輯草稿</button>
       <button class="btn btn-outline" id="btnImportJson">📂 載入 JSON 編輯草稿</button>
+    </div>
+  </div>
+</div>
+
+<!-- Batch Processing Progress Modal -->
+<div class="modal-backdrop" id="progressModal">
+  <div class="modal" style="max-width:500px;">
+    <div class="modal-header">
+      <h3 id="progressTitle">正在批次解析檔案…</h3>
+      <button class="btn btn-outline btn-sm" id="btnCancelBatch">⏹ 停止載入</button>
+    </div>
+    <div class="modal-body">
+      <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:600;">
+        <span id="progressCounter">0 / 0</span>
+        <span id="progressPercent">0%</span>
+      </div>
+      <div class="progress-bar-track"><div class="progress-bar-fill" id="progressBarFill"></div></div>
+      <div id="progressCurrentFile" style="font-size:12.5px;color:var(--text-muted);word-break:break-all;min-height:20px;">準備中…</div>
+      <div id="progressSummary" style="font-size:12px;color:var(--primary);margin-top:8px;"></div>
     </div>
   </div>
 </div>
@@ -1151,6 +1211,73 @@ function getImageDimensions(dataUrl) {
     img.src = dataUrl;
   });
 }
+
+// 讓出主執行緒，避免批次處理大量檔案時瀏覽器畫面凍結
+function yieldUi() {
+  return new Promise(resolve => setTimeout(resolve, 0));
+}
+
+// 單一檔案解析逾時保護，避免單一異常檔案卡住整批流程
+function withTimeout(promise, ms, label = '解析逾時') {
+  let timer;
+  const timeoutPromise = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(label)), ms);
+  });
+  return Promise.race([promise, timeoutPromise]).finally(() => clearTimeout(timer));
+}
+
+// 自動縮放壓縮大尺寸活動照片（最大邊 1280px），避免一次載入數十張高解析度照片耗盡記憶體
+async function compressImageBytes(u8, origMime = 'image/jpeg', maxDim = 1280, quality = 0.82) {
+  const blob = new Blob([u8], { type: origMime });
+  const objUrl = URL.createObjectURL(blob);
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('圖片解碼失敗'));
+      el.src = objUrl;
+    });
+    let w = img.naturalWidth || 800;
+    let h = img.naturalHeight || 600;
+    const needsResize = w > maxDim || h > maxDim || u8.length > 450 * 1024;
+    if (!needsResize) {
+      const dataUrl = `data:${origMime};base64,${uint8ToBase64(u8)}`;
+      return { dataUrl, mime: origMime, width: w, height: h };
+    }
+    if (w > maxDim || h > maxDim) {
+      const scale = Math.min(maxDim / w, maxDim / h);
+      w = Math.max(1, Math.round(w * scale));
+      h = Math.max(1, Math.round(h * scale));
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(img, 0, 0, w, h);
+      const outMime = 'image/jpeg';
+      const dataUrl = canvas.toDataURL(outMime, quality);
+      return { dataUrl, mime: outMime, width: w, height: h };
+    }
+    return { dataUrl: `data:${origMime};base64,${uint8ToBase64(u8)}`, mime: origMime, width: w, height: h };
+  } finally {
+    URL.revokeObjectURL(objUrl);
+  }
+}
+
+let _previewTimer = null;
+function schedulePreviewRender() {
+  clearTimeout(_previewTimer);
+  _previewTimer = setTimeout(() => renderPreview(), 220);
+}
+let _saveTimer = null;
+function scheduleAutoSave() {
+  clearTimeout(_saveTimer);
+  _saveTimer = setTimeout(() => saveLocalAutoDraft(), 500);
+}
+let _batchCancelled = false;
 
 function formatTimeOrder(timeStr) {
   if (!timeStr) return 9999;
@@ -1544,21 +1671,31 @@ function parseMsgFile(arrayBuffer) {
 /* ============================================================================
  * Dual-Engine PDF Text Extractor (pdf.js online + Pure-JS Flate/ToUnicode offline)
  * ============================================================================ */
+const MAX_PDF_PAGES = 3; // 公文／開會通知單／簽核頁皆位於前 3 頁，大幅加快大量 PDF 批次速度
+let _pdfWorkerConfigured = false;
+
 async function extractPdfTextWithPdfJs(arrayBuffer) {
-  if (!window.pdfjsLib) return null;
+  if (!window.pdfjsLib) return { ok: false, text: '' };
+  let pdf = null;
   try {
-    // Use disableWorker so file:// protocol never triggers CORS worker errors
+    const isHttp = /^https?:$/i.test(window.location.protocol);
+    if (isHttp && !_pdfWorkerConfigured && window.pdfjsLib.GlobalWorkerOptions) {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      _pdfWorkerConfigured = true;
+    }
+    // On https:// (GitHub Pages) use background Web Worker so UI never blocks; on file:// disable worker to avoid CORS
     const loadingTask = window.pdfjsLib.getDocument({
       data: new Uint8Array(arrayBuffer.slice(0)),
-      disableWorker: true,
+      disableWorker: !isHttp,
       useSystemFonts: true
     });
-    const pdf = await loadingTask.promise;
+    pdf = await loadingTask.promise;
+    const maxP = Math.min(pdf.numPages, MAX_PDF_PAGES);
     const pages = [];
-    for (let p = 1; p <= pdf.numPages; p++) {
+    for (let p = 1; p <= maxP; p++) {
       const page = await pdf.getPage(p);
       const tc = await page.getTextContent();
-      // Group text items by Y coordinate (tolerance 3pt) for clean lines
+      // Group text items by Y coordinate (tolerance 3.5pt) for clean lines
       const rows = [];
       for (const item of tc.items) {
         if (!item.str) continue;
@@ -1577,11 +1714,16 @@ async function extractPdfTextWithPdfJs(arrayBuffer) {
         return r.items.map(i => i.str).join('');
       });
       pages.push(pageLines.join('\n'));
+      page.cleanup();
     }
-    return pages.join('\n--- PAGE ---\n');
+    return { ok: true, text: pages.join('\n--- PAGE ---\n') };
   } catch (e) {
     console.warn('pdf.js fallback to built-in parser:', e);
-    return null;
+    return { ok: false, text: '' };
+  } finally {
+    if (pdf) {
+      try { await pdf.destroy(); } catch {}
+    }
   }
 }
 
@@ -1646,6 +1788,8 @@ function parseToUnicodeCMap(cmapText) {
 
 async function extractPdfTextOffline(arrayBuffer) {
   const bytes = new Uint8Array(arrayBuffer);
+  // 超過 12MB 多為純掃描圖檔 PDF，避免在離線解析器中耗時掃描二進位影像
+  if (bytes.length > 12 * 1024 * 1024) return '';
   // Decode raw PDF as latin1 so byte offsets match char indices 1:1
   let raw = '';
   const CHUNK = 0x8000;
@@ -1653,7 +1797,7 @@ async function extractPdfTextOffline(arrayBuffer) {
     raw += String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK));
   }
 
-  // 1. Parse all indirect objects
+  // 1. Parse all indirect objects (skip binary /Image streams)
   const objects = new Map();
   const objRegex = /(\d+)\s+\d+\s+obj\b/g;
   let match;
@@ -1666,16 +1810,22 @@ async function extractPdfTextOffline(arrayBuffer) {
     const streamPos = bodyStr.indexOf('stream');
     if (streamPos >= 0) {
       const dict = bodyStr.slice(0, streamPos);
-      let sOff = bodyStart + streamPos + 6;
-      if (bytes[sOff] === 13 && bytes[sOff + 1] === 10) sOff += 2;
-      else if (bytes[sOff] === 10 || bytes[sOff] === 13) sOff += 1;
-      const endStreamPos = bodyStr.indexOf('endstream', streamPos + 6);
-      let sEnd = endStreamPos >= 0 ? (bodyStart + endStreamPos) : endIdx;
-      while (sEnd > sOff && (bytes[sEnd - 1] === 10 || bytes[sEnd - 1] === 13)) sEnd--;
-      objects.set(objNum, { dict, streamBytes: bytes.subarray(sOff, sEnd), raw: bodyStr });
+      if (/\/Subtype\s*\/Image\b/.test(dict)) {
+        objects.set(objNum, { dict, streamBytes: null, raw: '' });
+      } else {
+        let sOff = bodyStart + streamPos + 6;
+        if (bytes[sOff] === 13 && bytes[sOff + 1] === 10) sOff += 2;
+        else if (bytes[sOff] === 10 || bytes[sOff] === 13) sOff += 1;
+        const endStreamPos = bodyStr.indexOf('endstream', streamPos + 6);
+        let sEnd = endStreamPos >= 0 ? (bodyStart + endStreamPos) : endIdx;
+        while (sEnd > sOff && (bytes[sEnd - 1] === 10 || bytes[sEnd - 1] === 13)) sEnd--;
+        const streamSlice = (sEnd - sOff) <= 1536 * 1024 ? bytes.subarray(sOff, sEnd) : null;
+        objects.set(objNum, { dict, streamBytes: streamSlice, raw: '' });
+      }
     } else {
-      objects.set(objNum, { dict: bodyStr, streamBytes: null, raw: bodyStr });
+      objects.set(objNum, { dict: bodyStr, streamBytes: null, raw: '' });
     }
+    objRegex.lastIndex = endIdx + 6;
   }
 
   async function getStreamText(objNum) {
@@ -1826,7 +1976,7 @@ async function extractPdfTextOffline(arrayBuffer) {
   }
 
   const pagesText = [];
-  for (const { obj } of pageObjs) {
+  for (const { obj } of pageObjs.slice(0, MAX_PDF_PAGES)) {
     const fontMap = resolveFontMap(obj.dict);
     const contentIds = [];
     const arrMatch = obj.dict.match(/\/Contents\s*\[([^\]]+)\]/);
@@ -1847,15 +1997,16 @@ async function extractPdfTextOffline(arrayBuffer) {
 }
 
 async function extractPdfText(arrayBuffer) {
-  const viaPdfJs = await extractPdfTextWithPdfJs(arrayBuffer);
-  if (viaPdfJs && viaPdfJs.replace(/\s+/g, '').length > 15) return viaPdfJs;
+  const res = await extractPdfTextWithPdfJs(arrayBuffer);
+  // 若 pdf.js 已成功解析（即使是純掃描影像 PDF 導致 0 字），不再重跑離線掃描避免卡頓
+  if (res.ok) return res.text;
   return await extractPdfTextOffline(arrayBuffer);
 }
 
 /* ============================================================================
- * DOCX Reader (Extracts paragraphs + embedded images)
+ * DOCX Reader (Extracts paragraphs + compressed embedded images)
  * ============================================================================ */
-async function extractDocxContent(arrayBuffer) {
+async function extractDocxContent(arrayBuffer, options = {}) {
   const zip = await readZip(arrayBuffer);
   const docEntry = zip['word/document.xml'];
   if (!docEntry) throw new Error('DOCX 缺少 word/document.xml');
@@ -1883,16 +2034,21 @@ async function extractDocxContent(arrayBuffer) {
     });
   }
 
-  // Extract embedded media images (skip huge templates > 20MB media if just regular doc)
+  // Extract embedded media images (skip huge >15MB docs media, cap to 4 images, skip tiny <3KB icons, auto-compress)
   const images = [];
-  const mediaNames = Object.keys(zip).filter(k => /^word\/media\/.+\.(png|jpe?g|gif|webp)$/i.test(k));
-  for (const mName of mediaNames.slice(0, 12)) {
-    const u8 = await zip[mName].asUint8Array();
-    const ext = mName.split('.').pop().toLowerCase();
-    const mime = ext === 'png' ? 'image/png' : (ext === 'gif' ? 'image/gif' : 'image/jpeg');
-    const dataUrl = `data:${mime};base64,${uint8ToBase64(u8)}`;
-    const dims = await getImageDimensions(dataUrl);
-    images.push({ id: uid('img'), name: mName.split('/').pop(), dataUrl, mime, width: dims.width, height: dims.height, caption: '', enabled: true });
+  const shouldExtractImages = options.extractImages !== false && arrayBuffer.byteLength <= 15 * 1024 * 1024;
+  if (shouldExtractImages) {
+    const mediaNames = Object.keys(zip).filter(k => /^word\/media\/.+\.(png|jpe?g|gif|webp)$/i.test(k));
+    for (const mName of mediaNames.slice(0, 4)) {
+      try {
+        const u8 = await zip[mName].asUint8Array();
+        if (u8.length < 3072) continue; // 略過極小圖示
+        const ext = mName.split('.').pop().toLowerCase();
+        const mime = ext === 'png' ? 'image/png' : (ext === 'gif' ? 'image/gif' : 'image/jpeg');
+        const compressed = await compressImageBytes(u8, mime, 1280, 0.82);
+        images.push({ id: uid('img'), name: mName.split('/').pop(), ...compressed, caption: '', enabled: true });
+      } catch {}
+    }
   }
 
   return {
@@ -2302,165 +2458,230 @@ async function processFilesList(files, folderNameHint = '') {
 
   const imageFiles = [];
   const docFiles = [];
+  let unsupportedCount = 0;
 
   for (const f of files) {
+    if (f.name.startsWith('~$') || f.name.startsWith('.')) { unsupportedCount++; continue; }
     const ext = (f.name.split('.').pop() || '').toLowerCase();
     if (['jpg', 'jpeg', 'png', 'webp', 'gif'].includes(ext)) imageFiles.push(f);
     else if (['pdf', 'docx', 'msg', 'txt', 'eml'].includes(ext)) docFiles.push(f);
+    else unsupportedCount++;
+  }
+
+  const totalToProcess = docFiles.length + imageFiles.length;
+  if (totalToProcess === 0) {
+    toast(`選取的 ${files.length} 個檔案中沒有可解析的格式（支援 .pdf/.docx/.msg/.txt/.eml/照片）`, 'warn');
+    return;
+  }
+
+  // Show progress modal when processing batch (>= 4 files)
+  _batchCancelled = false;
+  const showProgress = totalToProcess >= 4;
+  const pModal = document.getElementById('progressModal');
+  const pCounter = document.getElementById('progressCounter');
+  const pPercent = document.getElementById('progressPercent');
+  const pFill = document.getElementById('progressBarFill');
+  const pFile = document.getElementById('progressCurrentFile');
+  const pSum = document.getElementById('progressSummary');
+
+  function updateProgress(done, currentName) {
+    if (!showProgress || !pModal) return;
+    const pct = Math.min(100, Math.round((done / totalToProcess) * 100));
+    pCounter.textContent = `${done} / ${totalToProcess} 個檔案`;
+    pPercent.textContent = `${pct}%`;
+    pFill.style.width = `${pct}%`;
+    pFile.textContent = currentName ? `目前檔案：${currentName}` : '整理結果中…';
+    pSum.textContent = `已解析 ${parsedCount} 份文件｜已處理 ${attachedImgCount} 張照片｜略過 ${skippedCount} 份｜失敗 ${errorCount} 份`;
   }
 
   let parsedCount = 0;
   let skippedCount = 0;
+  let errorCount = 0;
+  let attachedImgCount = 0;
+  let processedIdx = 0;
   const detectedMonths = {};
 
-  for (const file of docFiles) {
-    const ext = file.name.split('.').pop().toLowerCase();
-    const sfId = uid('sf');
-
-    // Auto-skip existing 大事記 template files
-    if (STATE.skipTemplate && /大事記/.test(file.name) && ext === 'docx') {
-      STATE.sourceFiles.push({
-        id: sfId, name: file.name, ext, size: file.size,
-        status: 'skipped', reason: '大事記範本檔（自動略過）',
-        rawText: '', detectedYear: null, detectedMonth: null, detectedDay: null, eventId: null, images: []
-      });
-      skippedCount++;
-      continue;
-    }
-
-    try {
-      const buf = await file.arrayBuffer();
-      let rawText = '';
-      let parsed = null;
-      let extractedImages = [];
-
-      if (ext === 'pdf') {
-        rawText = await extractPdfText(buf);
-        parsed = parseGenericDocument(rawText, file.name, STATE.rocYear);
-      } else if (ext === 'docx') {
-        const res = await extractDocxContent(buf);
-        rawText = res.text;
-        extractedImages = res.images;
-        parsed = parseGenericDocument(rawText, file.name, STATE.rocYear);
-      } else if (ext === 'msg') {
-        const msg = parseMsgFile(buf);
-        rawText = `主旨：${msg.subject}\n寄件者：${msg.sender}\n\n${msg.body}`;
-        parsed = parseEmailOrMovie(msg, file.name, STATE.rocYear);
-        for (const att of msg.attachments) {
-          const isImg = (att.mime && att.mime.startsWith('image/')) ||
-            /\.(jpe?g|png|gif|webp)$/i.test(att.filename || '') ||
-            (att.data[0] === 0xFF && att.data[1] === 0xD8) ||
-            (att.data[0] === 0x89 && att.data[1] === 0x50);
-          if (isImg) {
-            const mime = (att.data[0] === 0x89 && att.data[1] === 0x50) ? 'image/png' : 'image/jpeg';
-            const dataUrl = `data:${mime};base64,${uint8ToBase64(att.data)}`;
-            const dims = await getImageDimensions(dataUrl);
-            // Movie poster/inline msg images default unchecked so user can opt-in cleanly
-            extractedImages.push({
-              id: uid('img'), name: att.filename || 'mail_image.jpg',
-              dataUrl, mime, width: dims.width, height: dims.height,
-              caption: parsed.title || '', enabled: parsed.type !== 'movie'
-            });
-          }
-        }
-      } else if (ext === 'txt' || ext === 'eml') {
-        rawText = new TextDecoder('utf-8').decode(new Uint8Array(buf));
-        if (ext === 'eml') {
-          const subjM = rawText.match(/^Subject:\s*(.+)$/im);
-          parsed = parseEmailOrMovie({ subject: subjM ? subjM[1] : file.name, sender: '', body: rawText }, file.name, STATE.rocYear);
-        } else {
-          parsed = parseGenericDocument(rawText, file.name, STATE.rocYear);
-        }
-      }
-
-      if (parsed && parsed.month) {
-        const key = `${parsed.rocYear || STATE.rocYear}-${parsed.month}`;
-        detectedMonths[key] = (detectedMonths[key] || 0) + 1;
-      }
-
-      const evId = uid('ev');
-      const isSameMonth = !parsed.month || parsed.month === STATE.targetMonth;
-      const ev = {
-        id: evId,
-        sourceFileId: sfId,
-        sourceName: file.name,
-        rocYear: parsed.rocYear || STATE.rocYear,
-        month: parsed.month || STATE.targetMonth,
-        day: parsed.day || 1,
-        timeStr: parsed.timeStr || '',
-        category: parsed.category || '其他',
-        unit: parsed.unit || '',
-        title: parsed.title || '',
-        location: parsed.location || '',
-        host: parsed.host || '',
-        text: parsed.text || '',
-        subItems: [],
-        images: extractedImages,
-        photoLayout: extractedImages.length >= 2 ? 'pair' : 'single',
-        included: STATE.sameMonthOnly ? isSameMonth : true,
-        parsedMeta: parsed
-      };
-
-      STATE.events.push(ev);
-      STATE.sourceFiles.push({
-        id: sfId, name: file.name, ext, size: file.size,
-        status: isSameMonth ? 'ok' : 'outmonth',
-        reason: isSameMonth ? '已解析' : `偵測為 ${parsed.month} 月（非目標月）`,
-        rawText,
-        detectedYear: parsed.rocYear, detectedMonth: parsed.month, detectedDay: parsed.day,
-        eventId: evId, images: extractedImages
-      });
-      parsedCount++;
-    } catch (err) {
-      console.error('Parse failed:', file.name, err);
-      STATE.sourceFiles.push({
-        id: sfId, name: file.name, ext, size: file.size,
-        status: 'error', reason: '解析失敗：' + (err.message || err),
-        rawText: '', detectedYear: null, detectedMonth: null, detectedDay: null, eventId: null, images: []
-      });
-    }
+  if (showProgress && pModal) {
+    pModal.classList.add('open');
+    updateProgress(0, '準備開始…');
+    await yieldUi();
   }
 
-  // Process standalone image files (auto-attach by date prefix MMDD if matching an event!)
-  let attachedImgCount = 0;
-  for (const imgFile of imageFiles) {
-    try {
-      const buf = await imgFile.arrayBuffer();
-      const u8 = new Uint8Array(buf);
-      const ext = imgFile.name.split('.').pop().toLowerCase();
-      const mime = ext === 'png' ? 'image/png' : 'image/jpeg';
-      const dataUrl = `data:${mime};base64,${uint8ToBase64(u8)}`;
-      const dims = await getImageDimensions(dataUrl);
-      const fnDate = extractDateFromFilename(imgFile.name, STATE.rocYear);
-      const captionBase = imgFile.name.replace(/\.[^.]+$/, '').replace(/^\d{4}[\s_\-]*/, '');
-      const imgObj = {
-        id: uid('img'), name: imgFile.name, dataUrl, mime,
-        width: dims.width, height: dims.height, caption: captionBase, enabled: true
-      };
+  try {
+    // 單份文件處理函式（供微批次並行呼叫）
+    async function processOneDoc(file) {
+      const ext = file.name.split('.').pop().toLowerCase();
+      const sfId = uid('sf');
 
-      let matchedEv = null;
-      if (fnDate) {
-        matchedEv = STATE.events.find(e => e.month === fnDate.month && e.day === fnDate.day);
-      }
-      if (matchedEv) {
-        matchedEv.images.push(imgObj);
-        attachedImgCount++;
+      // Auto-skip existing 大事記 template files
+      if (STATE.skipTemplate && /大事記/.test(file.name) && ext === 'docx') {
         STATE.sourceFiles.push({
-          id: uid('sf'), name: imgFile.name, ext, size: imgFile.size,
-          status: 'ok', reason: `已自動配對至 ${fnDate.month}/${fnDate.day} 紀事`,
-          rawText: '', detectedYear: fnDate.rocYear, detectedMonth: fnDate.month, detectedDay: fnDate.day,
-          eventId: matchedEv.id, images: [imgObj]
+          id: sfId, name: file.name, ext, size: file.size,
+          status: 'skipped', reason: '大事記範本檔（自動略過）',
+          rawText: '', detectedYear: null, detectedMonth: null, detectedDay: null, eventId: null, images: []
         });
-      } else {
-        STATE.unmatchedImages.push(imgObj);
+        skippedCount++;
+        return;
+      }
+
+      try {
+        const buf = await file.arrayBuffer();
+        let rawText = '';
+        let parsed = null;
+        let extractedImages = [];
+
+        if (ext === 'pdf') {
+          rawText = await withTimeout(extractPdfText(buf), 8000, 'PDF 解析逾時（可能為大型掃描檔）');
+          parsed = parseGenericDocument(rawText, file.name, STATE.rocYear);
+        } else if (ext === 'docx') {
+          const res = await withTimeout(extractDocxContent(buf), 8000, 'DOCX 解析逾時');
+          rawText = res.text;
+          extractedImages = res.images;
+          parsed = parseGenericDocument(rawText, file.name, STATE.rocYear);
+        } else if (ext === 'msg') {
+          const msg = parseMsgFile(buf);
+          rawText = `主旨：${msg.subject}\n寄件者：${msg.sender}\n\n${msg.body}`;
+          parsed = parseEmailOrMovie(msg, file.name, STATE.rocYear);
+          for (const att of msg.attachments.slice(0, 4)) {
+            if (att.data.length < 3072) continue;
+            const isImg = (att.mime && att.mime.startsWith('image/')) ||
+              /\.(jpe?g|png|gif|webp)$/i.test(att.filename || '') ||
+              (att.data[0] === 0xFF && att.data[1] === 0xD8) ||
+              (att.data[0] === 0x89 && att.data[1] === 0x50);
+            if (isImg) {
+              try {
+                const mime = (att.data[0] === 0x89 && att.data[1] === 0x50) ? 'image/png' : 'image/jpeg';
+                const comp = await compressImageBytes(att.data, mime, 1280, 0.82);
+                extractedImages.push({
+                  id: uid('img'), name: att.filename || 'mail_image.jpg',
+                  ...comp,
+                  caption: parsed.title || '', enabled: parsed.type !== 'movie'
+                });
+              } catch {}
+            }
+          }
+        } else if (ext === 'txt' || ext === 'eml') {
+          rawText = new TextDecoder('utf-8').decode(new Uint8Array(buf));
+          if (ext === 'eml') {
+            const subjM = rawText.match(/^Subject:\s*(.+)$/im);
+            parsed = parseEmailOrMovie({ subject: subjM ? subjM[1] : file.name, sender: '', body: rawText }, file.name, STATE.rocYear);
+          } else {
+            parsed = parseGenericDocument(rawText, file.name, STATE.rocYear);
+          }
+        }
+
+        if (parsed && parsed.month) {
+          const key = `${parsed.rocYear || STATE.rocYear}-${parsed.month}`;
+          detectedMonths[key] = (detectedMonths[key] || 0) + 1;
+        }
+
+        const evId = uid('ev');
+        const isSameMonth = !parsed.month || parsed.month === STATE.targetMonth;
+        const ev = {
+          id: evId,
+          sourceFileId: sfId,
+          sourceName: file.name,
+          rocYear: parsed.rocYear || STATE.rocYear,
+          month: parsed.month || STATE.targetMonth,
+          day: parsed.day || 1,
+          timeStr: parsed.timeStr || '',
+          category: parsed.category || '其他',
+          unit: parsed.unit || '',
+          title: parsed.title || '',
+          location: parsed.location || '',
+          host: parsed.host || '',
+          text: parsed.text || '',
+          subItems: [],
+          images: extractedImages,
+          photoLayout: extractedImages.length >= 2 ? 'pair' : 'single',
+          included: STATE.sameMonthOnly ? isSameMonth : true,
+          parsedMeta: parsed
+        };
+
+        STATE.events.push(ev);
         STATE.sourceFiles.push({
-          id: uid('sf'), name: imgFile.name, ext, size: imgFile.size,
-          status: 'ok', reason: '圖片已載入（可附掛至任意紀事）',
-          rawText: '', detectedYear: null, detectedMonth: null, detectedDay: null,
-          eventId: null, images: [imgObj]
+          id: sfId, name: file.name, ext, size: file.size,
+          status: isSameMonth ? 'ok' : 'outmonth',
+          reason: isSameMonth ? (rawText.trim() ? '已解析' : '已依檔名建檔（無可選取文字）') : `偵測為 ${parsed.month} 月（非目標月）`,
+          rawText: rawText.length > 8000 ? rawText.slice(0, 8000) + '\n…（為節省記憶體已截斷顯示）' : rawText,
+          detectedYear: parsed.rocYear, detectedMonth: parsed.month, detectedDay: parsed.day,
+          eventId: evId, images: extractedImages
+        });
+        parsedCount++;
+      } catch (err) {
+        console.error('Parse failed:', file.name, err);
+        errorCount++;
+        STATE.sourceFiles.push({
+          id: sfId, name: file.name, ext, size: file.size,
+          status: 'error', reason: '略過：' + (err.message || err),
+          rawText: '', detectedYear: null, detectedMonth: null, detectedDay: null, eventId: null, images: []
         });
       }
-    } catch (e) { console.warn('Image load failed:', imgFile.name, e); }
+    }
+
+    const BATCH_SIZE = 4;
+    for (let i = 0; i < docFiles.length; i += BATCH_SIZE) {
+      if (_batchCancelled) break;
+      const chunk = docFiles.slice(i, i + BATCH_SIZE);
+      updateProgress(processedIdx, chunk[0].name);
+      await yieldUi();
+      await Promise.all(chunk.map(f => processOneDoc(f)));
+      processedIdx += chunk.length;
+    }
+
+    // Process standalone image files in micro-batches
+    for (let i = 0; i < imageFiles.length; i += BATCH_SIZE) {
+      if (_batchCancelled) break;
+      const chunk = imageFiles.slice(i, i + BATCH_SIZE);
+      updateProgress(processedIdx, chunk[0].name);
+      await yieldUi();
+      await Promise.all(chunk.map(async (imgFile) => {
+        try {
+          const buf = await imgFile.arrayBuffer();
+          const u8 = new Uint8Array(buf);
+          const ext = imgFile.name.split('.').pop().toLowerCase();
+          const mime = ext === 'png' ? 'image/png' : 'image/jpeg';
+          const comp = await withTimeout(compressImageBytes(u8, mime, 1280, 0.82), 5000, '圖片縮放逾時');
+          const fnDate = extractDateFromFilename(imgFile.name, STATE.rocYear);
+          const captionBase = imgFile.name.replace(/\.[^.]+$/, '').replace(/^\d{4}[\s_\-]*/, '');
+          const imgObj = {
+            id: uid('img'), name: imgFile.name, ...comp,
+            caption: captionBase, enabled: true
+          };
+
+          let matchedEv = null;
+          if (fnDate) {
+            matchedEv = STATE.events.find(e => e.month === fnDate.month && e.day === fnDate.day);
+          }
+          if (matchedEv) {
+            matchedEv.images.push(imgObj);
+            attachedImgCount++;
+            STATE.sourceFiles.push({
+              id: uid('sf'), name: imgFile.name, ext, size: imgFile.size,
+              status: 'ok', reason: `已自動配對至 ${fnDate.month}/${fnDate.day} 紀事`,
+              rawText: '', detectedYear: fnDate.rocYear, detectedMonth: fnDate.month, detectedDay: fnDate.day,
+              eventId: matchedEv.id, images: [imgObj]
+            });
+          } else {
+            STATE.unmatchedImages.push(imgObj);
+            STATE.sourceFiles.push({
+              id: uid('sf'), name: imgFile.name, ext, size: imgFile.size,
+              status: 'ok', reason: '圖片已載入（可附掛至任意紀事）',
+              rawText: '', detectedYear: null, detectedMonth: null, detectedDay: null,
+              eventId: null, images: [imgObj]
+            });
+          }
+        } catch (e) {
+          errorCount++;
+          console.warn('Image load failed:', imgFile.name, e);
+        }
+      }));
+      processedIdx += chunk.length;
+    }
+
+    updateProgress(totalToProcess, '');
+  } finally {
+    if (pModal) pModal.classList.remove('open');
   }
 
   // If no folder hint, auto-adopt the dominant month found across newly loaded files
@@ -2482,7 +2703,13 @@ async function processFilesList(files, folderNameHint = '') {
 
   saveLocalAutoDraft();
   renderAll();
-  toast(`已解析 ${parsedCount} 份文件${attachedImgCount ? `、自動配對 ${attachedImgCount} 張照片` : ''}${skippedCount ? `（略過 ${skippedCount} 份範本）` : ''}`, 'success');
+  const extraParts = [];
+  if (attachedImgCount) extraParts.push(`自動配對 ${attachedImgCount} 張照片`);
+  if (skippedCount) extraParts.push(`略過 ${skippedCount} 份範本`);
+  if (unsupportedCount) extraParts.push(`忽略 ${unsupportedCount} 個其他格式`);
+  if (errorCount) extraParts.push(`${errorCount} 份異常已跳過`);
+  if (_batchCancelled) extraParts.push('已手動中止');
+  toast(`已解析 ${parsedCount} 份文件${extraParts.length ? '（' + extraParts.join('、') + '）' : ''}`, _batchCancelled ? 'warn' : 'success');
 }
 
 /* ============================================================================
@@ -2491,7 +2718,7 @@ async function processFilesList(files, folderNameHint = '') {
 async function importExistingChronicleDocx(file) {
   try {
     const buf = await file.arrayBuffer();
-    const { paragraphs } = await extractDocxContent(buf);
+    const { paragraphs } = await extractDocxContent(buf, { extractImages: false });
     let curMonth = STATE.targetMonth;
     let curDay = 1;
     let imported = 0;
@@ -3026,7 +3253,7 @@ function renderEditor() {
           <div class="photos-grid">
             ${ev.images.map(im => `
               <div class="photo-card ${im.enabled ? '' : 'photo-off'}">
-                <div class="photo-thumb-wrap"><img src="${im.dataUrl}" alt="" /></div>
+                <div class="photo-thumb-wrap"><img loading="lazy" src="${im.dataUrl}" alt="" /></div>
                 <input class="photo-caption-input" type="text" value="${escapeHtml(im.caption || '')}" data-imgcap="${ev.id}" data-imgid="${im.id}" placeholder="輸入圖說（12pt 置中）…" />
                 <div class="photo-card-footer">
                   <label class="checkbox-row" style="font-size:11.5px;">
@@ -3131,13 +3358,13 @@ function renderPreview() {
           if (ev.photoLayout === 'pair' && imgs.length >= 2) {
             for (let i = 0; i < imgs.length; i += 2) {
               const pair = imgs.slice(i, i + 2);
-              html += `<div class="doc-photo-pair">${pair.map(im => `<img src="${im.dataUrl}" alt="" />`).join('')}</div>`;
+              html += `<div class="doc-photo-pair">${pair.map(im => `<img loading="lazy" src="${im.dataUrl}" alt="" />`).join('')}</div>`;
               const cap = pair.map(p => (p.caption || '').trim()).filter(Boolean).join('　');
               if (cap) html += `<div class="doc-caption">${escapeHtml(cap)}</div>`;
             }
           } else {
             for (const im of imgs) {
-              html += `<div class="doc-photo-single"><img src="${im.dataUrl}" alt="" /></div>`;
+              html += `<div class="doc-photo-single"><img loading="lazy" src="${im.dataUrl}" alt="" /></div>`;
               if (im.caption && im.caption.trim()) html += `<div class="doc-caption">${escapeHtml(im.caption.trim())}</div>`;
             }
           }
@@ -3328,6 +3555,10 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btnCloseRawModal').addEventListener('click', () => {
     document.getElementById('rawModal').classList.remove('open');
   });
+  document.getElementById('btnCancelBatch').addEventListener('click', () => {
+    _batchCancelled = true;
+    document.getElementById('progressCurrentFile').textContent = '正在停止載入…';
+  });
   document.getElementById('rawModal').addEventListener('click', (e) => {
     if (e.target.id === 'rawModal') e.target.classList.remove('open');
   });
@@ -3389,11 +3620,9 @@ document.addEventListener('DOMContentLoaded', () => {
       const u8 = new Uint8Array(await f.arrayBuffer());
       const ext = f.name.split('.').pop().toLowerCase();
       const mime = ext === 'png' ? 'image/png' : 'image/jpeg';
-      const dataUrl = `data:${mime};base64,${uint8ToBase64(u8)}`;
-      const dims = await getImageDimensions(dataUrl);
+      const comp = await compressImageBytes(u8, mime, 1280, 0.82);
       ev.images.push({
-        id: uid('img'), name: f.name, dataUrl, mime,
-        width: dims.width, height: dims.height,
+        id: uid('img'), name: f.name, ...comp,
         caption: f.name.replace(/\.[^.]+$/, ''), enabled: true
       });
     }
@@ -3504,14 +3733,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const t = e.target;
     if (t.dataset.evtext) {
       const ev = STATE.events.find(x => x.id === t.dataset.evtext);
-      if (ev) { ev.text = t.value; saveLocalAutoDraft(); renderPreview(); }
+      if (ev) { ev.text = t.value; scheduleAutoSave(); schedulePreviewRender(); }
     } else if (t.dataset.subidx !== undefined && t.dataset.ev) {
       const ev = STATE.events.find(x => x.id === t.dataset.ev);
-      if (ev) { ev.subItems[parseInt(t.dataset.subidx, 10)] = t.value; saveLocalAutoDraft(); renderPreview(); }
+      if (ev) { ev.subItems[parseInt(t.dataset.subidx, 10)] = t.value; scheduleAutoSave(); schedulePreviewRender(); }
     } else if (t.dataset.imgcap) {
       const ev = STATE.events.find(x => x.id === t.dataset.imgcap);
       const im = ev && ev.images.find(i => i.id === t.dataset.imgid);
-      if (im) { im.caption = t.value; renderPreview(); }
+      if (im) { im.caption = t.value; schedulePreviewRender(); }
     }
   });
 
