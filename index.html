@@ -2480,35 +2480,66 @@ function parseEmailOrMovie(msgObj, filename, defaultYear) {
     /演講|講題|講座|課程|研習|研討|工作坊|說明會|教育訓練|訓練|論壇|座談|講習|音樂會|展覽|活動|Grand Round|Workshop|Symposium/i.test(`${cleanSubj}\n${activeBody.slice(0, 500)}`);
 
   if (isLectureOrCourse) {
-    // 1. 擷取課程主題或講題
+    // 1. 擷取主辦單位
+    let unit = '';
+    const unitLabelM = activeBody.match(/(?:主辦單位|承辦單位)[：:]\s*(?:臺北榮總|臺北榮民總醫院|本院)?([\u4e00-\u9fff]{2,14}(?:部|室|中心|科|委員會))/);
+    if (unitLabelM) {
+      unit = unitLabelM[1];
+    } else if (msgObj.sender) {
+      const sUnit = msgObj.sender.replace(/^(?:臺北榮總|臺北榮民總醫院|本院)/, '').match(/([\u4e00-\u9fff]{2,12}(?:部|室|中心|科|委員會))/);
+      if (sUnit) unit = sUnit[1];
+    }
+    if (!unit) unit = inferUnitFromText(`${cleanSubj}\n${activeBody}`, filename);
+
+    // 2. 擷取活動名稱（例如主旨中的【學術倫理專題演講】）
+    const bracketEventM = cleanSubj.match(/【([^】]{2,26})】/);
+    let eventName = bracketEventM ? bracketEventM[1].trim() : '';
+
+    // 3. 擷取課程主題或講題
     let topic = '';
+    let hasExplicitTopic = false;
     const topicLabelM = activeBody.match(/(?:課程主題|課程名稱|演講主題|演講題目|講題|主題|活動名稱|活動主題)\s*(?:為)?[：:]\s*([^\n]+)/);
     if (topicLabelM) {
       topic = topicLabelM[1].trim();
+      hasExplicitTopic = true;
     } else {
-      const topicQuoteM = activeBody.match(/(?:講題|主題|課程|演講)(?:為|名稱為|題目為)\s*[「『《]([^」』》]{3,90})[」』》]/);
+      const topicQuoteM = activeBody.match(/(?:講題|主題|課程|演講)(?:為|名稱為|題目為)\s*[「『《"“]([^」』》"”]{3,90})[」』》"”]/);
       if (topicQuoteM) {
         topic = topicQuoteM[1].trim();
+        hasExplicitTopic = true;
       } else {
-        const subjQuoteM = cleanSubj.match(/[「『《]([^」』》]{3,80})[」』》]/);
+        const subjQuoteM = cleanSubj.match(/[「『《"“]([^」』》"”]{3,80})[」』》"”]/);
         if (subjQuoteM) {
           topic = subjQuoteM[1].trim();
         } else {
-          // 清理主旨中的宣傳詞與日期前綴作為主題
           topic = cleanSubj
             .replace(/^【[^】]{1,20}】\s*/, '')
             .replace(/^(?:\d{1,2}[\/月]\d{1,2}(?:日)?(?:\([一二三四五六日]\))?\s*)/, '')
             .replace(/[，,、\s]*(?:敬請|歡迎|請轉知|請同仁|踴躍報名|踴躍參與|請查照|報名參加)[\s\S]*$/g, '')
             .trim();
-          if (!topic) topic = cleanSubj;
+          if (!topic) topic = eventName || cleanSubj;
         }
       }
     }
+    // 清理外層各式引號與尾端雜訊，統一由 wrapTitleQuotes 補上成對「…」
     topic = stripContactNoise(topic)
-      .replace(/^[「『《"'＂]+|[」』》"'＂。，,！!]+$/g, '')
+      .replace(/^[「『《"'＂“”]+|[」』》"'＂“”。，,！!]+$/g, '')
       .trim();
 
-    // 2. 擷取地點
+    // 4. 擷取受邀講者／講師（若有）
+    let inviteClause = '';
+    const inviteM = activeBody.match(/邀請([\u4e00-\u9fffA-Za-z0-9\s（）()\-\.、]{3,42}?(?:來院演講|來院主講|蒞臨演講|擔任講師))/);
+    if (inviteM) {
+      inviteClause = `，邀請${inviteM[1].trim()}`;
+    } else {
+      const spkLabelM = activeBody.match(/(?:講師|主講人)[：:]\s*([^\n，。]{2,36})/);
+      if (spkLabelM) {
+        const spk = stripContactNoise(spkLabelM[1]).replace(/[（(][^）)]*[)）]$/, '').trim();
+        if (spk) inviteClause = `，由${spk}主講`;
+      }
+    }
+
+    // 5. 擷取地點
     let location = '';
     const locLabelM = activeBody.match(/(?:活動|演講|課程|上課|舉辦)?地點[：:]\s*([^\n]+)/);
     if (locLabelM) {
@@ -2521,15 +2552,25 @@ function parseEmailOrMovie(msgObj, filename, defaultYear) {
       if (locInlineM) location = locInlineM[1].trim();
     }
 
+    // 6. 依北榮大事記正式句型組裝（講題以成對「…」結尾）
     const locPart = location ? `於${location}` : '';
-    const verb = /演講|講題|講座/.test(`${cleanSubj}\n${activeBody.slice(0, 300)}`) ? '舉辦專題演講' : '舉辦';
-    const text = `${timeStr}${locPart}${verb}${wrapTitleQuotes(topic)}。(活動)`;
+    const quotedTopic = wrapTitleQuotes(topic);
+    let text = '';
+    if ((eventName && eventName !== topic) || (inviteClause && hasExplicitTopic)) {
+      const actLabel = eventName
+        ? (/活動$|課程$|講座$|工作坊$|研習$|說明會$|論壇$/.test(eventName) ? eventName : `${eventName}活動`)
+        : (/演講|講題|講座/.test(`${cleanSubj}\n${activeBody.slice(0, 300)}`) ? '專題演講活動' : '課程活動');
+      const topicField = /演講|講題|講座/.test(`${actLabel}${activeBody.slice(0, 300)}`) ? '講題為' : '主題為';
+      text = `${unit}${timeStr}${locPart}辦理${actLabel}${inviteClause}，${topicField}${quotedTopic}。(活動)`;
+    } else {
+      text = `${unit}${timeStr}${locPart}辦理${quotedTopic}${inviteClause}。(活動)`;
+    }
 
     return {
       type: 'lecture_course',
       rocYear, month, day, timeStr,
       category: '活動',
-      unit: '', title: topic, location, host: '',
+      unit, title: topic, location, host: inviteClause.replace(/^，(?:邀請|由)/, ''),
       text
     };
   }
