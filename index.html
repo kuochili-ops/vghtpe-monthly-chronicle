@@ -2426,11 +2426,18 @@ function parseEmailOrMovie(msgObj, filename, defaultYear) {
     }
   }
 
-  // Time
-  const tm = combined.match(/(上午|中午|下午|晚上)\s*(\d{1,2})\s*(?:[時點:：]\s*(\d{1,2})?)?/);
-  if (tm) timeStr = normalizeTimeDisplay(tm[1], tm[2], tm[3]);
+  // Time (prefer explicit 時間： line, fallback to body/subject)
+  const timeLabelMatch = combined.match(/(?:活動|演講|課程|上課|舉辦)?時間[：:]\s*([^\n]+)/);
+  const timeSearchTarget = timeLabelMatch ? timeLabelMatch[1] : combined;
+  const tmPeriod = timeSearchTarget.match(/(上午|中午|下午|晚上)\s*(\d{1,2})\s*(?:[時點:：]\s*(\d{1,2})?)?/);
+  if (tmPeriod) {
+    timeStr = normalizeTimeDisplay(tmPeriod[1], tmPeriod[2], tmPeriod[3]);
+  } else {
+    const tm24 = timeSearchTarget.match(/(?<!\d)(\d{1,2})\s*[:：]\s*(\d{2})(?!\d)/);
+    if (tm24) timeStr = normalizeTimeDisplay('', tm24[1], tm24[2]);
+  }
 
-  // Special Pattern: 員工消費合作社 電影欣賞 (matches 9月11日範本!)
+  // Special Pattern 1: 員工消費合作社 電影欣賞 (matches 9月11日範本!)
   if (/電影/.test(combined) && (/合作社/.test(combined) || /介壽堂/.test(combined))) {
     const movieMatch = combined.match(/[《「『]([^》」』]+)[》」』]/);
     const movieTitle = movieMatch ? movieMatch[1].trim() : (msgObj.subject || filename);
@@ -2446,25 +2453,97 @@ function parseEmailOrMovie(msgObj, filename, defaultYear) {
     };
   }
 
-  // Generic email event
+  // Special Pattern 2: 記者會／新聞稿信件除外（保留完整記者會摘要，不套用演講課程精簡格式）
+  if (/記者會|新聞稿/.test(msgObj.subject || '') || /記者會|臺北榮總新聞稿/.test((msgObj.body || '').slice(0, 400))) {
+    const pressInput = /新聞稿/.test((msgObj.body || '').slice(0, 120)) ? (msgObj.body || '') : `${msgObj.subject || ''}\n${msgObj.body || ''}`;
+    return parsePressRelease(pressInput, filename, defaultYear);
+  }
+
+  // Strip quoted reply/forward email headers from body before extracting fields
   const cleanSubj = stripContactNoise((msgObj.subject || filename.replace(/\.[^.]+$/, '')).replace(/^(?:FW|RE|轉寄|回覆)[：:]\s*/i, '').trim());
   const rawBodyLines = (msgObj.body || '').split(/\r?\n/);
-  const keptBodyLines = [];
+  const activeBodyLines = [];
   for (const rawLine of rawBodyLines) {
     const trimmed = rawLine.trim();
-    // 遇到郵件轉寄／回覆標頭起點即停止擷取，避免把系統信箱 From/Sent/To 帶入內文
     if (/^(?:From|Sent|To|Cc|Subject)\s*:/i.test(trimmed) || /^(?:寄件者|寄件日期|傳送日期|原始郵件)\s*[：:]/.test(trimmed) || /^-{3,}\s*(?:Original Message|原始郵件|轉寄郵件)/i.test(trimmed)) {
-      if (keptBodyLines.length > 0) break;
+      if (activeBodyLines.length > 0) break;
       continue;
     }
-    const cleaned = stripContactNoise(cleanOfficialDocLine(trimmed));
+    if (trimmed) activeBodyLines.push(trimmed);
+  }
+  const activeBody = activeBodyLines.join('\n');
+
+  // Special Pattern 3: 演講、課程、講座、活動類 Email（記者會除外）-> 僅保留「課程主題或講題、時間、地點及照片」
+  const isMeeting = /(?:開會通知|委員會議|籌備會議|追蹤會議|督導會報|協調會議|院務會議)/.test(cleanSubj);
+  const isRegulation = /(?:管理要點|修正對照表|支用要點|檢送本院修正|門診休診|庫房.*閉庫)/.test(cleanSubj);
+  const isLectureOrCourse = !isMeeting && !isRegulation &&
+    /演講|講題|講座|課程|研習|研討|工作坊|說明會|教育訓練|訓練|論壇|座談|講習|音樂會|展覽|活動|Grand Round|Workshop|Symposium/i.test(`${cleanSubj}\n${activeBody.slice(0, 500)}`);
+
+  if (isLectureOrCourse) {
+    // 1. 擷取課程主題或講題
+    let topic = '';
+    const topicLabelM = activeBody.match(/(?:課程主題|課程名稱|演講主題|演講題目|講題|主題|活動名稱|活動主題)\s*(?:為)?[：:]\s*([^\n]+)/);
+    if (topicLabelM) {
+      topic = topicLabelM[1].trim();
+    } else {
+      const topicQuoteM = activeBody.match(/(?:講題|主題|課程|演講)(?:為|名稱為|題目為)\s*[「『《]([^」』》]{3,90})[」』》]/);
+      if (topicQuoteM) {
+        topic = topicQuoteM[1].trim();
+      } else {
+        const subjQuoteM = cleanSubj.match(/[「『《]([^」』》]{3,80})[」』》]/);
+        if (subjQuoteM) {
+          topic = subjQuoteM[1].trim();
+        } else {
+          // 清理主旨中的宣傳詞與日期前綴作為主題
+          topic = cleanSubj
+            .replace(/^【[^】]{1,20}】\s*/, '')
+            .replace(/^(?:\d{1,2}[\/月]\d{1,2}(?:日)?(?:\([一二三四五六日]\))?\s*)/, '')
+            .replace(/[，,、\s]*(?:敬請|歡迎|請轉知|請同仁|踴躍報名|踴躍參與|請查照|報名參加)[\s\S]*$/g, '')
+            .trim();
+          if (!topic) topic = cleanSubj;
+        }
+      }
+    }
+    topic = stripContactNoise(topic)
+      .replace(/^[「『《"'＂]+|[」』》"'＂。，,！!]+$/g, '')
+      .trim();
+
+    // 2. 擷取地點
+    let location = '';
+    const locLabelM = activeBody.match(/(?:活動|演講|課程|上課|舉辦)?地點[：:]\s*([^\n]+)/);
+    if (locLabelM) {
+      location = stripContactNoise(locLabelM[1])
+        .replace(/[（(][^）)]*(?:人數|名額|環保杯|報名|免費|自由|限額)[^）)]*[)）]/g, '')
+        .replace(/[，,；;。].*$/, '')
+        .trim();
+    } else {
+      const locInlineM = `${cleanSubj}\n${activeBody}`.match(/於\s*(?:本院)?([\u4e00-\u9fffA-Za-z0-9（）()\-]{2,26}(?:會議室|講堂|介壽堂|大廳|演講廳|教室|視訊|線上|樓[\u4e00-\u9fffA-Za-z0-9室廳堂]+))/);
+      if (locInlineM) location = locInlineM[1].trim();
+    }
+
+    const locPart = location ? `於${location}` : '';
+    const verb = /演講|講題|講座/.test(`${cleanSubj}\n${activeBody.slice(0, 300)}`) ? '舉辦專題演講' : '舉辦';
+    const text = `${timeStr}${locPart}${verb}${wrapTitleQuotes(topic)}。(活動)`;
+
+    return {
+      type: 'lecture_course',
+      rocYear, month, day, timeStr,
+      category: '活動',
+      unit: '', title: topic, location, host: '',
+      text
+    };
+  }
+
+  // Generic email event (會議／規定／其他)
+  const keptBodyLines = [];
+  for (const line of activeBodyLines) {
+    const cleaned = stripContactNoise(cleanOfficialDocLine(line));
     if (cleaned.length > 6 && !/^各位/.test(cleaned) && !isContactOrNoiseLine(cleaned) && !/敬啟\s*$/.test(cleaned)) {
       keptBodyLines.push(cleaned);
       if (keptBodyLines.length >= 2) break;
     }
   }
   const bodyFirst = keptBodyLines.join(' ');
-  const isMeeting = /會議|開會/.test(cleanSubj);
   const cat = isMeeting ? '會議' : (/規定|函|要點|休診/.test(cleanSubj) ? '規定' : '活動');
   const subjTrim = cleanSubj.replace(/[。，,\s]+$/, '');
   const bodyTrim = bodyFirst.replace(/[。，,\s]+$/, '');
